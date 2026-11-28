@@ -26,7 +26,7 @@ pub const Options = struct {
     layer: LayerOptions = .{},
 };
 
-pub fn newWindow(options:Options) !Self {
+pub fn new(options:Options) !Self {
     return .{
         .title = options.title,
         .rootItem = options.rootItem,

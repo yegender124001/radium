@@ -1,30 +1,38 @@
-const Self = @This();
+const App = @This();
 
+const std = @import("std");
 const rad = @import("root.zig");
 
 appId: []const u8,
-backend: rad.Backend = .{},
-windows: []const rad.Window = &.{},
+backend: rad.Backend,
+windows: []const rad.Window,
 
 pub const Options = struct {
     appId: []const u8,
-    backend: rad.Backend = .{},
+    backend: ?rad.Backend = null,
     windows: []const rad.Window = &.{},
 };
 
-pub fn init(opt:Options) !Self {
+pub fn init(allocator: std.mem.Allocator, options:Options) !App {
+    var backend: rad.Backend = undefined;
+    if (options.backend == null) {
+        backend = try rad.WaylandBackend.init(allocator);
+    } else {
+        backend = options.backend.?;
+    }
+
     return .{
-        .appId = opt.appId,
-        .backend = opt.backend,
-        .windows = opt.windows,
+        .appId = options.appId,
+        .backend = backend,
+        .windows = options.windows,
     };
 }
 
-pub fn deinit(_:*const Self) void {
-
+pub fn deinit(app:App, allocator: std.mem.Allocator) void {
+    app.backend.deinit(allocator);
 }
 
-pub fn run(_:*const Self) !void {
+pub fn run(_:App) !void {
 
 }
 
