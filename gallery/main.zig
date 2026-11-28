@@ -1,25 +1,30 @@
 const rad = @import("radium");
 const std = @import("std");
 
-pub fn main(init: std.process.Init) !void {
-    const gpa = init.gpa;
-    try rad.init(gpa);
-    defer rad.deinit(gpa);
-
-    var window = try rad.Window.init(gpa, .{
-        .title = "Hello World",
+pub fn window() !rad.Window {
+    return try .newWindow(.{
+        .title = "Radium Gallery",
+        .rootItem = .{
+            .layout = .{
+                .children = &.{
+                    .{}, .{}, .{}
+                },
+            },
+        },
     });
+}
 
-    window.rootVisualItem = (try rad.Rectangle.init(gpa))
-        .setBackgroundColor(0.0, 1.0, 0.0)
-        .addChild(gpa, (try rad.Rectangle.init(gpa))
-            .setBackgroundColor(1.0, 0.0, 0.0)
-            .getItem())
-        .getItem();
+pub fn main(init:std.process.Init) !void {
+    _ = init;
 
-    defer window.deinit(gpa);
+    
+    const app = try rad.App.init(.{
+        .appId = "org.radium.gallery",
+        .windows = &.{
+            try window(),
+        },
+    });
+    defer app.deinit();
 
-    try window.show(gpa);
-
-    try rad.run();
+    try app.run();
 }

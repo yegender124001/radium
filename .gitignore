@@ -5,6 +5,7 @@
 
 # Zig
 .zig-cache/
+.zig.bak
 zig-pkg/
 zig-out/
 
@@ -13,3 +14,4 @@ zig-out/
 * copy.zig
 
 err
+scratchpad/
