@@ -87,3 +87,7 @@ test "Signal" {
     try std.testing.expectEqual(true, state.isTrue);
     try std.testing.expectEqual(12, state.value);
 }
+
+test {
+    std.testing.refAllDecls(@This());
+}
