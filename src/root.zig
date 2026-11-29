@@ -22,9 +22,11 @@ pub const Backend = @import("Backend.zig");
 pub const Window = @import("Window.zig");
 pub const Item = @import("Item.zig");
 pub const Layout = @import("Layout.zig");
-pub const Area = @import("Area.zig");
+pub const MouseArea = @import("MouseArea.zig");
 pub const Rectangle = @import("Rectangle.zig");
 pub const WaylandBackend = @import("Wayland/Backend.zig");
+
+pub const Vector2 = @Vector(2, i32);
 
 pub const Color = struct {
     r: u8 = 0,
