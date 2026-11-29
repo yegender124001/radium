@@ -28,14 +28,22 @@ const VTable: rad.Backend.Window.WindowVTable = .{
     .deinit = deinit,
 };
 
+const State = enum {
+    Unconfigured,
+    Configured,
+};
+
 backend: *WaylandBackend,
+window: *rad.Window,
 wlSurface: *wl.Surface,
 xdgSurface: *xdg.Surface,
 xdgToplevel: *xdg.Toplevel,
+currentState: State = .Unconfigured,
+closingSignal: rad.Signal(bool) = .{},
+readySignal: rad.Signal(bool) = .{},
 
 fn xdgToplevelListener(toplevel: *xdg.Toplevel, event: xdg.Toplevel.Event, window: *WaylandWindow) void {
     _ = toplevel;
-    _ = window;
     switch (event) {
         .configure => |e| {
             for (e.states.slice(xdg.Toplevel.State)) |state| {
@@ -44,7 +52,9 @@ fn xdgToplevelListener(toplevel: *xdg.Toplevel, event: xdg.Toplevel.Event, windo
                 }
             }
         },
-        .close => {},
+        .close => {
+            window.closingSignal.emit(true);
+        },
         .configure_bounds => {},
         .wm_capabilities => |e| {
             for (e.capabilities.slice(xdg.Toplevel.WmCapabilities)) |capability| {
@@ -60,24 +70,29 @@ fn xdgSurfaceListener(srfc: *xdg.Surface, event: xdg.Surface.Event, window: *Way
     switch (event) {
         .configure => |e| {
             srfc.ackConfigure(e.serial);
-
-            _ = window;
+            window.readySignal.emit(true);
         },
     }
 }
 
 // Used by the WaylandBackend to create new window, technically
 // should be the part of the Backend.zig, but I included it here
-pub fn newWindow(ptr: *anyopaque, allocator: std.mem.Allocator) !rad.Backend.Window {
+pub fn newWindow(ptr: *anyopaque, allocator: std.mem.Allocator, window: rad.Window) !rad.Backend.Window {
     const backend: *WaylandBackend = @ptrCast(@alignCast(ptr));
 
-    const window = try allocator.create(WaylandWindow);
+    const wlWindow = try allocator.create(WaylandWindow);
 
     const wlSurface = try backend.wlCompositor.createSurface();
     const xdgSurface = try backend.xdgWmBase.getXdgSurface(wlSurface);
     const xdgToplevel = try xdgSurface.getToplevel();
 
-    window.* = .{
+    xdgSurface.setListener(*WaylandWindow, xdgSurfaceListener, wlWindow);
+    xdgToplevel.setListener(*WaylandWindow, xdgToplevelListener, wlWindow);
+
+    wlSurface.commit();
+
+    wlWindow.* = .{
+        .window = @constCast(&window),
         .backend = backend,
         .wlSurface = wlSurface,
         .xdgSurface = xdgSurface,
@@ -85,7 +100,7 @@ pub fn newWindow(ptr: *anyopaque, allocator: std.mem.Allocator) !rad.Backend.Win
     };
 
     return .{
-        .ptr = window,
+        .ptr = wlWindow,
         .vtable = &VTable,
     };
 }

@@ -1,3 +1,22 @@
+//! Radium - Root of radium mdoule
+//! Copyright (C) 2026 Yegender Jangid
+//!
+//! This program is free software: you can redistribute it and/or modify
+//! it under the terms of the GNU Lesser General Public License as published by
+//! the Free Software Foundation, either version 3 of the License, or
+//! (at your option) any later version.
+//!
+//! This program is distributed in the hope that it will be useful,
+//! but WITHOUT ANY WARRANTY; without even the implied warranty of
+//! MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+//! GNU Lesser General Public License for more details.
+//!
+//! You should have received a copy of the GNU Lesser General Public License
+//! along with this program. If not, see <https://gnu.org>.
+//!
+
+const std = @import("std");
+
 pub const App = @import("App.zig");
 pub const Backend = @import("Backend.zig");
 pub const Window = @import("Window.zig");
@@ -13,6 +32,58 @@ pub const Color = struct {
     b: u8 = 0,
     a: u8 = 0,
 
-    pub const White: Color = .{.r = 255, .g = 255, .b = 255, .a = 255};
-    pub const Black: Color = .{.r = 0  , .g = 0  , .b = 0  , .a = 255};
+    pub const White: Color = .{ .r = 255, .g = 255, .b = 255, .a = 255 };
+    pub const Black: Color = .{ .r = 0, .g = 0, .b = 0, .a = 255 };
 };
+
+pub fn Signal(comptime Property: type) type {
+    const Entry = struct {
+        ptr: *anyopaque,
+        func: *const fn (*anyopaque, Property) void,
+    };
+
+    const Wrapper = struct {
+        entries: std.ArrayList(Entry) = .empty,
+        pub fn addListener(wrapper: *@This(), caller: anytype, comptime func: *const fn (@TypeOf(caller), Property) void, allocator: std.mem.Allocator) !void {
+            try wrapper.entries.append(allocator, .{
+                .func = @ptrCast(func),
+                .ptr = @ptrCast(caller),
+            });
+        }
+
+        pub fn deinit(wrapper: *@This(), allocator: std.mem.Allocator) void {
+            wrapper.entries.deinit(allocator);
+        }
+
+        pub fn emit(wrapper: @This(), value: Property) void {
+            for (wrapper.entries.items) |entry| {
+                entry.func(entry.ptr, value);
+            }
+        }
+    };
+
+    return Wrapper;
+}
+
+test "Signal" {
+    const testState = struct {
+        isTrue: bool = false,
+        value: i32 = 6,
+
+        fn testFunc(state: *@This(), value: i32) void {
+            if (value == 12) {
+                state.isTrue = true;
+                state.value = value;
+            }
+        }
+    };
+
+    var signal: Signal(i32) = .{};
+    defer signal.deinit(std.testing.allocator);
+    var state = testState{};
+    try signal.addListener(&state, testState.testFunc, std.testing.allocator);
+    signal.emit(12);
+
+    try std.testing.expectEqual(true, state.isTrue);
+    try std.testing.expectEqual(12, state.value);
+}

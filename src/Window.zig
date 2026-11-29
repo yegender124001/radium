@@ -10,7 +10,6 @@ maximized: bool = false,
 fullscreen: bool = false,
 layer: LayerOptions = .{},
 
-
 pub const LayerOptions = struct {
     enabled: bool = false,
 };
@@ -26,7 +25,7 @@ pub const Options = struct {
     layer: LayerOptions = .{},
 };
 
-pub fn new(options:Options) !Self {
+pub fn new(options: Options) !Self {
     return .{
         .title = options.title,
         .rootItem = options.rootItem,

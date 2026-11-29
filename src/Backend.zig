@@ -47,7 +47,7 @@ pub const Window = struct {
 pub const VTable = struct {
     deinit: *const fn (*anyopaque, std.mem.Allocator) void,
     dispatchEvents: *const fn (*anyopaque) Error!Event,
-    newWindow: *const fn (*anyopaque, std.mem.Allocator) anyerror!Window,
+    newWindow: *const fn (*anyopaque, std.mem.Allocator, rad.Window) anyerror!Window,
 };
 
 /// Deinitializes the Backend
