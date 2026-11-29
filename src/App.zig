@@ -13,12 +13,17 @@ pub const Options = struct {
     windows: []const rad.Window = &.{},
 };
 
-pub fn init(allocator: std.mem.Allocator, options:Options) !App {
+pub fn init(allocator: std.mem.Allocator, options: Options) !App {
     var backend: rad.Backend = undefined;
     if (options.backend == null) {
         backend = try rad.WaylandBackend.init(allocator);
     } else {
         backend = options.backend.?;
+    }
+
+    for (options.windows) |*win| {
+        const w = @constCast(win);
+        w.backendWindow = try backend.newWindow(allocator, w);
     }
 
     return .{
@@ -28,11 +33,13 @@ pub fn init(allocator: std.mem.Allocator, options:Options) !App {
     };
 }
 
-pub fn deinit(app:App, allocator: std.mem.Allocator) void {
+pub fn deinit(app: App, allocator: std.mem.Allocator) void {
+    for (app.windows) |*win| {
+        if (win.backendWindow) |*bwin| {
+            bwin.deinit(allocator);
+        }
+    }
     app.backend.deinit(allocator);
 }
 
-pub fn run(_:App) !void {
-
-}
-
+pub fn run(_: App) !void {}

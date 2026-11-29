@@ -47,7 +47,7 @@ pub const Window = struct {
 pub const VTable = struct {
     deinit: *const fn (*anyopaque, std.mem.Allocator) void,
     dispatchEvents: *const fn (*anyopaque) Error!Event,
-    newWindow: *const fn (*anyopaque, std.mem.Allocator, rad.Window) anyerror!Window,
+    newWindow: *const fn (*anyopaque, std.mem.Allocator, *rad.Window) anyerror!Window,
 };
 
 /// Deinitializes the Backend
@@ -59,4 +59,9 @@ pub inline fn deinit(backend: Backend, allocator: std.mem.Allocator) void {
 /// or return the SUCCESS
 pub inline fn run(backend: Backend) Error!Event {
     return try backend.vtable.dispatchEvents(backend.ptr);
+}
+
+/// Create and Returns a new new Window
+pub inline fn newWindow(backend: Backend, allocator: std.mem.Allocator, window: *rad.Window) !Window {
+    return try backend.vtable.newWindow(backend.ptr, allocator, window);
 }

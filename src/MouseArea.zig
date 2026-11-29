@@ -25,12 +25,12 @@ pub const PressedButton = enum {
 
 /// Passes the hovered location relative to the position
 /// of the area
-hoveredSignal: rad.Signal(rad.Vector2) = .{},
+hoveredSignal: rad.Signal(&.{rad.Vector2}) = .{},
 
 /// Passes the position of the click and the button that is
 /// relative to the position of the area
-clickedSignal: rad.Signal(rad.Vector2, PressedButton) = .{},
+clickedSignal: rad.Signal(&.{ rad.Vector2, PressedButton }) = .{},
 
 /// Passes the location of the scroll event and the local
 /// where it happened
-scrollSignal: rad.Signal(rad.Vector2, rad.Vector2) = .{},
+scrollSignal: rad.Signal(&.{ rad.Vector2, rad.Vector2 }) = .{},

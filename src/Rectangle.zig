@@ -25,7 +25,7 @@ pub const RectangleOptions = struct {
 
     // From the Item
     layout: ?rad.Layout = null,
-    area: ?rad.Area = null,
+    mouseArea: ?rad.MouseArea = null,
 
     preferedWidth: u32 = 0,
     preferedHeight: u32 = 0,
@@ -39,7 +39,7 @@ pub const RectangleOptions = struct {
 
 pub fn new(options: RectangleOptions) !rad.Item {
     return .{
-        .area = options.area,
+        .mouseArea = options.mouseArea,
         .layout = options.layout,
         .preferedWidth = options.preferedWidth,
         .preferedHeight = options.preferedHeight,

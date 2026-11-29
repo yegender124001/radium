@@ -39,8 +39,8 @@ wlSurface: *wl.Surface,
 xdgSurface: *xdg.Surface,
 xdgToplevel: *xdg.Toplevel,
 currentState: State = .Unconfigured,
-closingSignal: rad.Signal(bool) = .{},
-readySignal: rad.Signal(bool) = .{},
+closingSignal: rad.Signal(&.{bool}) = .{},
+readySignal: rad.Signal(&.{bool}) = .{},
 
 fn xdgToplevelListener(toplevel: *xdg.Toplevel, event: xdg.Toplevel.Event, window: *WaylandWindow) void {
     _ = toplevel;
@@ -53,7 +53,7 @@ fn xdgToplevelListener(toplevel: *xdg.Toplevel, event: xdg.Toplevel.Event, windo
             }
         },
         .close => {
-            window.closingSignal.emit(true);
+            window.closingSignal.emit(.{true});
         },
         .configure_bounds => {},
         .wm_capabilities => |e| {
@@ -70,14 +70,14 @@ fn xdgSurfaceListener(srfc: *xdg.Surface, event: xdg.Surface.Event, window: *Way
     switch (event) {
         .configure => |e| {
             srfc.ackConfigure(e.serial);
-            window.readySignal.emit(true);
+            window.readySignal.emit(.{true});
         },
     }
 }
 
 // Used by the WaylandBackend to create new window, technically
 // should be the part of the Backend.zig, but I included it here
-pub fn newWindow(ptr: *anyopaque, allocator: std.mem.Allocator, window: rad.Window) !rad.Backend.Window {
+pub fn newWindow(ptr: *anyopaque, allocator: std.mem.Allocator, window: *rad.Window) !rad.Backend.Window {
     const backend: *WaylandBackend = @ptrCast(@alignCast(ptr));
 
     const wlWindow = try allocator.create(WaylandWindow);
@@ -92,7 +92,7 @@ pub fn newWindow(ptr: *anyopaque, allocator: std.mem.Allocator, window: rad.Wind
     wlSurface.commit();
 
     wlWindow.* = .{
-        .window = @constCast(&window),
+        .window = window,
         .backend = backend,
         .wlSurface = wlSurface,
         .xdgSurface = xdgSurface,

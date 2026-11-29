@@ -38,15 +38,27 @@ pub const Color = struct {
     pub const Black: Color = .{ .r = 0, .g = 0, .b = 0, .a = 255 };
 };
 
-pub fn Signal(comptime Property: type) type {
+pub fn Signal(comptime ArgsTypes: []const type) type {
+    const ArgsTuple = @Tuple(ArgsTypes);
+
+    const BuildFnPtr = struct {
+        fn Type(comptime FirstParam: type) type {
+            const param_types = [_]type{FirstParam} ++ ArgsTypes;
+            // Default parameter attributes (noalias = false) for every parameter
+            const param_attrs: [param_types.len]std.builtin.Type.Fn.ParamAttributes = @splat(.{});
+
+            return *const @Fn(param_types, &param_attrs, void, .{});
+        }
+    }.Type;
+
     const Entry = struct {
         ptr: *anyopaque,
-        func: *const fn (*anyopaque, Property) void,
+        func: BuildFnPtr(*anyopaque),
     };
 
-    const Wrapper = struct {
+    return struct {
         entries: std.ArrayList(Entry) = .empty,
-        pub fn addListener(wrapper: *@This(), caller: anytype, comptime func: *const fn (@TypeOf(caller), Property) void, allocator: std.mem.Allocator) !void {
+        pub fn addListener(wrapper: *@This(), caller: anytype, func: BuildFnPtr(@TypeOf(caller)), allocator: std.mem.Allocator) !void {
             try wrapper.entries.append(allocator, .{
                 .func = @ptrCast(func),
                 .ptr = @ptrCast(caller),
@@ -57,14 +69,12 @@ pub fn Signal(comptime Property: type) type {
             wrapper.entries.deinit(allocator);
         }
 
-        pub fn emit(wrapper: @This(), value: Property) void {
+        pub fn emit(wrapper: @This(), value: ArgsTuple) void {
             for (wrapper.entries.items) |entry| {
-                entry.func(entry.ptr, value);
+                @call(.auto, entry.func, .{entry.ptr} ++ value);
             }
         }
     };
-
-    return Wrapper;
 }
 
 test "Signal" {
@@ -72,22 +82,25 @@ test "Signal" {
         isTrue: bool = false,
         value: i32 = 6,
 
-        fn testFunc(state: *@This(), value: i32) void {
-            if (value == 12) {
-                state.isTrue = true;
-                state.value = value;
-            }
+        fn testFunc(state: *@This(), value: i32, isTrue: bool) void {
+            state.isTrue = isTrue;
+            state.value = value;
         }
     };
 
-    var signal: Signal(i32) = .{};
+    var signal: Signal(&.{ i32, bool }) = .{};
     defer signal.deinit(std.testing.allocator);
     var state = testState{};
     try signal.addListener(&state, testState.testFunc, std.testing.allocator);
-    signal.emit(12);
 
+    //*  --------------------------------xox-------------------------------
+    signal.emit(.{ 12, true });
     try std.testing.expectEqual(true, state.isTrue);
     try std.testing.expectEqual(12, state.value);
+    //*  --------------------------------xox-------------------------------
+    signal.emit(.{ 25, false });
+    try std.testing.expectEqual(false, state.isTrue);
+    try std.testing.expectEqual(25, state.value);
 }
 
 test {

@@ -8,7 +8,9 @@ height: u32 = 400,
 minimized: bool = false,
 maximized: bool = false,
 fullscreen: bool = false,
+hide: bool = false,
 layer: LayerOptions = .{},
+backendWindow: ?rad.Backend.Window = null,
 
 pub const LayerOptions = struct {
     enabled: bool = false,
@@ -23,12 +25,14 @@ pub const Options = struct {
     maximized: bool = false,
     fullscreen: bool = false,
     layer: LayerOptions = .{},
+    hide: bool = false,
 };
 
 pub fn new(options: Options) !Self {
     return .{
         .title = options.title,
         .rootItem = options.rootItem,
+        .hide = options.hide,
         .width = options.width,
         .height = options.height,
         .minimized = options.minimized,
