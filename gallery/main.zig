@@ -19,16 +19,16 @@ const rad = @import("radium");
 const std = @import("std");
 
 pub fn window() !rad.Window {
-    return try .new(.{
+    return .{
         .title = "Radium Gallery",
         .rootItem = try rad.Rectangle.new(.{}),
-    });
+    };
 }
 
 pub fn main(init: std.process.Init) !void {
     const gpa = init.gpa;
 
-    const app = try rad.App.init(gpa, .{
+    var app = try rad.App.init(gpa, .{
         .appId = "org.radium.gallery",
         .windows = &.{
             try window(),

@@ -37,4 +37,4 @@ Radium is supposed to be used in making the desktop user interface for the coldf
 - [ ] D-Bus Integration
 - [ ] Making this thing stable
 
-It's supposed to changed and new things will be added. The d-bus integration is an unknown territory for me.
+It's supposed to changed and new things will be added.

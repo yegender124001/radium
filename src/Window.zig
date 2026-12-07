@@ -11,6 +11,7 @@ fullscreen: bool = false,
 hide: bool = false,
 layer: LayerOptions = .{},
 backendWindow: ?rad.Backend.Window = null,
+backendBackingStore: ?rad.Backend.BackingStore = null,
 
 pub const LayerOptions = struct {
     enabled: bool = false,

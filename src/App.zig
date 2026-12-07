@@ -33,7 +33,7 @@ pub fn init(allocator: std.mem.Allocator, options: Options) !App {
     };
 }
 
-pub fn deinit(app: App, allocator: std.mem.Allocator) void {
+pub fn deinit(app: *App, allocator: std.mem.Allocator) void {
     for (app.windows) |*win| {
         if (win.backendWindow) |*bwin| {
             bwin.deinit(allocator);
@@ -42,4 +42,17 @@ pub fn deinit(app: App, allocator: std.mem.Allocator) void {
     app.backend.deinit(allocator);
 }
 
-pub fn run(_: App) !void {}
+fn anyWindowUp(app: *App) bool {
+    for (app.windows) |*win| {
+        if (win.hide == false) {
+            return true;
+        }
+    }
+    return false;
+}
+
+pub fn run(app: *App) !void {
+    while (app.anyWindowUp()) {
+        _ = try app.backend.dispatchEvents();
+    }
+}

@@ -44,6 +44,19 @@ pub const Window = struct {
     }
 };
 
+pub const BackingStore = struct {
+    pub const BackinStoreVTable = struct {
+        deinit: *const fn (*anyopaque, std.mem.ALlocator) void,
+    };
+
+    ptr: *anyopaque,
+    vtable: *const BackinStoreVTable,
+
+    pub inline fn deinit(store: *BackingStore, allocator: std.mem.Allocator) void {
+        store.vtable.deinit(store.ptr, allocator);
+    }
+};
+
 pub const VTable = struct {
     deinit: *const fn (*anyopaque, std.mem.Allocator) void,
     dispatchEvents: *const fn (*anyopaque) Error!Event,
@@ -57,7 +70,7 @@ pub inline fn deinit(backend: Backend, allocator: std.mem.Allocator) void {
 
 /// Dispatch events for the backend and return the error if happened
 /// or return the SUCCESS
-pub inline fn run(backend: Backend) Error!Event {
+pub inline fn dispatchEvents(backend: Backend) Error!Event {
     return try backend.vtable.dispatchEvents(backend.ptr);
 }
 
