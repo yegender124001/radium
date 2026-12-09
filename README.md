@@ -3,6 +3,11 @@
 
 Radium is supposed to be used in making the desktop user interface for the coldflame OS and also for the desktop shell of the OS. So, I will add the support for the layer shell as well.
 
+### AI Policy
+I just hate AI. No AI is allowed to generate code. You are supposed to write every code if you want to contribute.
+
+AI is allowed to see the documentations, examples and to help in conversations. If it touches the code don't commit it
+
 ### TODOs
 - [ ] Custom Platform Support (supposed to be used to implement the DRM/KMS backend for the compositor)
   - [ ] Backend Entrypoint (Allows the backend to register itself and create windows and the backing stores)
