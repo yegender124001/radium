@@ -20,24 +20,18 @@ const rad = @import("root.zig");
 const Window = @This();
 
 pub const Options = struct {
-    title: []const u8 = "Hello World",
+    title: []const u8 = "Radium App",
     appId: []const u8 = "org.radium.app",
-
     width: u32 = 600,
     height: u32 = 400,
-
     maximize: bool = false,
     allowMaximize: bool = true,
-
     minimize: bool = false,
     allowMinimize: bool = true,
-
     minimumWidth: u32 = 0,
     minimumHeight: u32 = 0,
-
     maximumWidth: u32 = 0,
     maximumHeight: u32 = 0,
-
     fullScreen: bool = false,
 };
 
@@ -57,6 +51,7 @@ fullScreen: rad.Property(bool),
 closeSignal: rad.Signal(&.{}) = .{},
 backend: rad.Backend.Window,
 
+// Events
 fn closeSignalListener(win: *Window) void {
     win.closeSignal.emit(.{});
 }
@@ -75,17 +70,47 @@ fn minimizedChangeListener(win: *Window, value: bool) void {
 fn fullScreenChangeListener(win: *Window, value: bool) void {
     win.fullScreen.set(value);
 }
+
+// Requests
+fn titleSetListener(win: *Window, value: []const u8) void {
+    win.backend.setTitle(value);
+}
+fn appIdSetListener(win: *Window, value: []const u8) void {
+    win.backend.setAppId(value);
+}
+fn widthSetListener(win: *Window, value: u32) void {
+    win.backend.resize(.{ value, win.height.value });
+}
+fn heightSetListener(win: *Window, value: u32) void {
+    win.backend.resize(.{ win.width.value, value });
+}
+fn maximizedSetListener(win: *Window, value: bool) void {
+    win.backend.setMaximize(value);
+}
+fn minimizedSetListener(win: *Window, value: bool) void {
+    win.backend.setMinimize(value);
+}
+fn minimumWidthSetListener(win: *Window, value: u32) void {
+    win.backend.setMinimumSize(.{ value, win.minimumHeight.value });
+}
+fn minimumHeightSetListener(win: *Window, value: u32) void {
+    win.backend.setMinimumSize(.{ win.minimumWidth.value, value });
+}
+fn maximumWidthSetListener(win: *Window, value: u32) void {
+    win.backend.setMaximumSize(.{ value, win.maximumHeight.value });
+}
+fn maximumHeightSetListener(win: *Window, value: u32) void {
+    win.backend.setMaximumSize(.{ win.maximumWidth.value, value });
+}
+fn fullScreenSetListener(win: *Window, value: bool) void {
+    win.backend.setFullScreen(value);
+}
+
 pub fn new(app: *rad.Application, options: Options, allocator: std.mem.Allocator) !*Window {
     const self = try allocator.create(Window);
-    var backend = try app.backend.newWindow(options, allocator);
-    try backend.closeSignal().addListener(self, closeSignalListener, allocator);
-    try backend.widthChangeSignal().addListener(self, widthChangeListener, allocator);
-    try backend.heightChangeSignal().addListener(self, heightChangeListener, allocator);
-    try backend.maximizedChangeSignal().addListener(self, maximizedChangeListener, allocator);
-    try backend.minimizedChangeSignal().addListener(self, minimizedChangeListener, allocator);
-    try backend.fullScreenChangeSignal().addListener(self, fullScreenChangeListener, allocator);
+
     self.* = .{
-        .backend = backend,
+        .backend = try app.backend.newWindow(options, allocator),
         .title = .init(options.title),
         .appId = .init(options.appId),
         .fullScreen = .init(options.fullScreen),
@@ -100,6 +125,26 @@ pub fn new(app: *rad.Application, options: Options, allocator: std.mem.Allocator
         .maximumWidth = .init(options.maximumWidth),
         .maximumHeight = .init(options.maximumHeight),
     };
+
+    try self.backend.closeSignal().addListener(self, closeSignalListener, allocator);
+    try self.backend.widthChangeSignal().addListener(self, widthChangeListener, allocator);
+    try self.backend.heightChangeSignal().addListener(self, heightChangeListener, allocator);
+    try self.backend.maximizedChangeSignal().addListener(self, maximizedChangeListener, allocator);
+    try self.backend.minimizedChangeSignal().addListener(self, minimizedChangeListener, allocator);
+    try self.backend.fullScreenChangeSignal().addListener(self, fullScreenChangeListener, allocator);
+
+    try self.title.onChanged.addListener(self, titleSetListener, allocator);
+    try self.appId.onChanged.addListener(self, appIdSetListener, allocator);
+    try self.width.onChanged.addListener(self, widthSetListener, allocator);
+    try self.height.onChanged.addListener(self, heightSetListener, allocator);
+    try self.maximized.onChanged.addListener(self, maximizedSetListener, allocator);
+    try self.minimized.onChanged.addListener(self, minimizedSetListener, allocator);
+    try self.minimumWidth.onChanged.addListener(self, minimumWidthSetListener, allocator);
+    try self.minimumHeight.onChanged.addListener(self, minimumHeightSetListener, allocator);
+    try self.maximumWidth.onChanged.addListener(self, maximumWidthSetListener, allocator);
+    try self.maximumHeight.onChanged.addListener(self, maximumHeightSetListener, allocator);
+    try self.fullScreen.onChanged.addListener(self, fullScreenSetListener, allocator);
+
     return self;
 }
 
@@ -115,6 +160,7 @@ pub fn deinit(win: *Window, allocator: std.mem.Allocator) void {
     win.minimumWidth.deinit(allocator);
     win.minimumHeight.deinit(allocator);
     win.maximumWidth.deinit(allocator);
+    win.fullScreen.deinit(allocator);
     win.maximumHeight.deinit(allocator);
     win.closeSignal.deinit(allocator);
     win.backend.deinit(allocator);

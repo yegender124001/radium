@@ -83,10 +83,10 @@ pub fn Property(comptime T: type) type {
         }
 
         pub fn set(wrapper: *@This(), value: T) void {
-            if (wrapper.value != value)
+            if (wrapper.value != value) {
+                wrapper.value = value;
                 wrapper.onChanged.emit(.{value});
-
-            wrapper.value = value;
+            }
         }
 
         pub fn deinit(wrapper: *@This(), allocator: std.mem.Allocator) void {

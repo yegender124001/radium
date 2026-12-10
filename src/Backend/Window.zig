@@ -22,16 +22,92 @@ const rad = @import("../root.zig");
 ptr: *anyopaque,
 vtable: *const VTable,
 
+const Edge = struct {
+    top: bool = false,
+    left: bool = false,
+    right: bool = false,
+    bottom: bool = false,
+};
+
 pub const VTable = struct {
     deinit: *const fn (*anyopaque, std.mem.Allocator) void,
-    resize: *const fn (*anyopaque, @Vector(2, u32)) void,
+
+    // EVENTS
     closeSignal: *const fn (*anyopaque) *rad.Signal(&.{}),
     widthChangeSignal: *const fn (*anyopaque) *rad.Signal(&.{u32}),
     heightChangeSignal: *const fn (*anyopaque) *rad.Signal(&.{u32}),
     maximizeChangeSignal: *const fn (*anyopaque) *rad.Signal(&.{bool}),
     minimizeChangeSignal: *const fn (*anyopaque) *rad.Signal(&.{bool}),
     fullScreenChangeSignal: *const fn (*anyopaque) *rad.Signal(&.{bool}),
+
+    // REQUESTS
+    closeWindow: *const fn (*anyopaque) void,
+    setTitle: *const fn (*anyopaque, []const u8) void,
+    setAppId: *const fn (*anyopaque, []const u8) void,
+    showWindowMenu: *const fn (*anyopaque, i32, i32) void,
+    resize: *const fn (*anyopaque, @Vector(2, u32)) void,
+    setFullScreen: *const fn (*anyopaque, bool) void,
+    setMinimize: *const fn (*anyopaque, bool) void,
+    setMaximize: *const fn (*anyopaque, bool) void,
+    startMoveToPointer: *const fn (*anyopaque) void,
+    stopMoveToPointer: *const fn (*anyopaque) void,
+    startResizeToPointer: *const fn (*anyopaque, Edge) void,
+    stopResizeToPointer: *const fn (*anyopaque, Edge) void,
+    setMinimumSize: *const fn (*anyopaque, @Vector(2, u32)) void,
+    setMaximumSize: *const fn (*anyopaque, @Vector(2, u32)) void,
 };
+
+pub fn closeWindow(window: *Window) void {
+    window.vtable.closeWindow(window.ptr);
+}
+
+pub fn setTitle(window: *Window, title: []const u8) void {
+    window.vtable.setTitle(window.ptr, title);
+}
+
+pub fn setAppId(window: *Window, app_id: []const u8) void {
+    window.vtable.setAppId(window.ptr, app_id);
+}
+
+pub fn showWindowMenu(window: *Window, x: i32, y: i32) void {
+    window.vtable.showWindowMenu(window.ptr, x, y);
+}
+
+pub fn setFullScreen(window: *Window, fullscreen: bool) void {
+    window.vtable.setFullScreen(window.ptr, fullscreen);
+}
+
+pub fn setMinimize(window: *Window, minimize: bool) void {
+    window.vtable.setMinimize(window.ptr, minimize);
+}
+
+pub fn setMaximize(window: *Window, maximize: bool) void {
+    window.vtable.setMaximize(window.ptr, maximize);
+}
+
+pub fn startMoveToPointer(window: *Window) void {
+    window.vtable.startMoveToPointer(window.ptr);
+}
+
+pub fn stopMoveToPointer(window: *Window) void {
+    window.vtable.stopMoveToPointer(window.ptr);
+}
+
+pub fn startResizeToPointer(window: *Window, edge: Edge) void {
+    window.vtable.startResizeToPointer(window.ptr, edge);
+}
+
+pub fn stopResizeToPointer(window: *Window, edge: Edge) void {
+    window.vtable.stopResizeToPointer(window.ptr, edge);
+}
+
+pub fn setMinimumSize(window: *Window, size: @Vector(2, u32)) void {
+    window.vtable.setMinimumSize(window.ptr, size);
+}
+
+pub fn setMaximumSize(window: *Window, size: @Vector(2, u32)) void {
+    window.vtable.setMaximumSize(window.ptr, size);
+}
 
 pub fn deinit(window: *Window, allocator: std.mem.Allocator) void {
     window.vtable.deinit(window.ptr, allocator);
@@ -77,6 +153,32 @@ const dummyState = struct {
     fullScreenChangeSignal: rad.Signal(&.{bool}) = .{},
 };
 
+fn noDeinit(ptr: *anyopaque, allocator: std.mem.Allocator) void {
+    std.log.debug("Window Deinited", .{});
+    const state: *dummyState = @ptrCast(@alignCast(ptr));
+    state.closeSignal.deinit(allocator);
+    state.widthChangeSignal.deinit(allocator);
+    state.heightChangeSignal.deinit(allocator);
+    state.maximizeChangeSignal.deinit(allocator);
+    state.minimizeChangeSignal.deinit(allocator);
+    state.fullScreenChangeSignal.deinit(allocator);
+    allocator.destroy(state);
+}
+
+fn noCloseWindow(_: *anyopaque) void {}
+fn noSetTitle(_: *anyopaque, _: []const u8) void {}
+fn noSetAppId(_: *anyopaque, _: []const u8) void {}
+fn noShowWindowMenu(_: *anyopaque, _: i32, _: i32) void {}
+fn noSetFullScreen(_: *anyopaque, _: bool) void {}
+fn noSetMinimize(_: *anyopaque, _: bool) void {}
+fn noSetMaximize(_: *anyopaque, _: bool) void {}
+fn noStartMoveToPointer(_: *anyopaque) void {}
+fn noStopMoveToPointer(_: *anyopaque) void {}
+fn noStartResizeToPointer(_: *anyopaque, _: Edge) void {}
+fn noStopResizeToPointer(_: *anyopaque, _: Edge) void {}
+fn noSetMinimumSize(_: *anyopaque, _: @Vector(2, u32)) void {}
+fn noSetMaximumSize(_: *anyopaque, _: @Vector(2, u32)) void {}
+
 const dummyTable: VTable = .{
     .deinit = noDeinit,
     .closeSignal = noCloseSignal,
@@ -86,21 +188,20 @@ const dummyTable: VTable = .{
     .maximizeChangeSignal = noMaximizeChangeSignal,
     .minimizeChangeSignal = noMinimizeChangeSignal,
     .widthChangeSignal = noWidthChangeSignal,
+    .closeWindow = noCloseWindow,
+    .setTitle = noSetTitle,
+    .setAppId = noSetAppId,
+    .showWindowMenu = noShowWindowMenu,
+    .setFullScreen = noSetFullScreen,
+    .setMinimize = noSetMinimize,
+    .setMaximize = noSetMaximize,
+    .startMoveToPointer = noStartMoveToPointer,
+    .stopMoveToPointer = noStopMoveToPointer,
+    .startResizeToPointer = noStartResizeToPointer,
+    .stopResizeToPointer = noStopResizeToPointer,
+    .setMinimumSize = noSetMinimumSize,
+    .setMaximumSize = noSetMaximumSize,
 };
-
-fn noDeinit(ptr: *anyopaque, allocator: std.mem.Allocator) void {
-    std.log.debug("Window Deinited", .{});
-
-    const state: *dummyState = @ptrCast(@alignCast(ptr));
-    state.closeSignal.deinit(allocator);
-    state.widthChangeSignal.deinit(allocator);
-    state.heightChangeSignal.deinit(allocator);
-    state.maximizeChangeSignal.deinit(allocator);
-    state.minimizeChangeSignal.deinit(allocator);
-    state.fullScreenChangeSignal.deinit(allocator);
-
-    allocator.destroy(state);
-}
 
 fn noWidthChangeSignal(ptr: *anyopaque) *rad.Signal(&.{u32}) {
     const state: *dummyState = @ptrCast(@alignCast(ptr));

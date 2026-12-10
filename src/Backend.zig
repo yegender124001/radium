@@ -77,6 +77,118 @@ pub const Backend = union(enum) {
                 },
             }
         }
+
+        pub fn closeWindow(backend: *Window) void {
+            switch (backend.*) {
+                .custom => |*b| {
+                    b.closeWindow();
+                },
+            }
+        }
+
+        pub fn setTitle(backend: *Window, title: []const u8) void {
+            switch (backend.*) {
+                .custom => |*b| {
+                    b.setTitle(title);
+                },
+            }
+        }
+
+        pub fn setAppId(backend: *Window, app_id: []const u8) void {
+            switch (backend.*) {
+                .custom => |*b| {
+                    b.setAppId(app_id);
+                },
+            }
+        }
+
+        pub fn showWindowMenu(backend: *Window, x: i32, y: i32) void {
+            switch (backend.*) {
+                .custom => |*b| {
+                    b.showWindowMenu(x, y);
+                },
+            }
+        }
+
+        pub fn resize(backend: *Window, size: @Vector(2, u32)) void {
+            switch (backend.*) {
+                .custom => |*b| {
+                    b.resize(size);
+                },
+            }
+        }
+
+        pub fn setFullScreen(backend: *Window, fullscreen: bool) void {
+            switch (backend.*) {
+                .custom => |*b| {
+                    b.setFullScreen(fullscreen);
+                },
+            }
+        }
+
+        pub fn setMinimize(backend: *Window, minimize: bool) void {
+            switch (backend.*) {
+                .custom => |*b| {
+                    b.setMinimize(minimize);
+                },
+            }
+        }
+
+        pub fn setMaximize(backend: *Window, maximize: bool) void {
+            switch (backend.*) {
+                .custom => |*b| {
+                    b.setMaximize(maximize);
+                },
+            }
+        }
+
+        pub fn startMoveToPointer(backend: *Window) void {
+            switch (backend.*) {
+                .custom => |*b| {
+                    b.startMoveToPointer();
+                },
+            }
+        }
+
+        pub fn stopMoveToPointer(backend: *Window) void {
+            switch (backend.*) {
+                .custom => |*b| {
+                    b.stopMoveToPointer();
+                },
+            }
+        }
+
+        pub fn startResizeToPointer(backend: *Window, edge: anytype) void {
+            switch (backend.*) {
+                .custom => |*b| {
+                    b.startResizeToPointer(edge);
+                },
+            }
+        }
+
+        pub fn stopResizeToPointer(backend: *Window, edge: anytype) void {
+            switch (backend.*) {
+                .custom => |*b| {
+                    b.stopResizeToPointer(edge);
+                },
+            }
+        }
+
+        pub fn setMinimumSize(backend: *Window, size: @Vector(2, u32)) void {
+            switch (backend.*) {
+                .custom => |*b| {
+                    b.setMinimumSize(size);
+                },
+            }
+        }
+
+        pub fn setMaximumSize(backend: *Window, size: @Vector(2, u32)) void {
+            switch (backend.*) {
+                .custom => |*b| {
+                    b.setMaximumSize(size);
+                },
+            }
+        }
     };
 
     pub const Event = enum {
