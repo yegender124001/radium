@@ -6,7 +6,7 @@ Radium is supposed to be used in making the desktop user interface for the coldf
 ### AI Policy
 I just hate AI. No AI is allowed to generate code. You are supposed to write every code if you want to contribute.
 
-AI is allowed to see the documentations, examples and to help in conversations. If it touches the code don't commit it
+AI is allowed to see the documentations, examples and to help in conversations and also in doing boilerplate code as well.
 
 ### TODOs
 - [ ] Custom Platform Support (supposed to be used to implement the DRM/KMS backend for the compositor)

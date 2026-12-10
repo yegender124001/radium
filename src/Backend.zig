@@ -37,6 +37,46 @@ pub const Backend = union(enum) {
                 },
             }
         }
+
+        pub fn widthChangeSignal(backend: *Window) *rad.Signal(&.{u32}) {
+            switch (backend.*) {
+                .custom => |*b| {
+                    return b.widthChangeSignal();
+                },
+            }
+        }
+
+        pub fn heightChangeSignal(backend: *Window) *rad.Signal(&.{u32}) {
+            switch (backend.*) {
+                .custom => |*b| {
+                    return b.heightChangeSignal();
+                },
+            }
+        }
+
+        pub fn maximizedChangeSignal(backend: *Window) *rad.Signal(&.{bool}) {
+            switch (backend.*) {
+                .custom => |*b| {
+                    return b.maximizeChangeSignal();
+                },
+            }
+        }
+
+        pub fn minimizedChangeSignal(backend: *Window) *rad.Signal(&.{bool}) {
+            switch (backend.*) {
+                .custom => |*b| {
+                    return b.minimizeChangeSignal();
+                },
+            }
+        }
+
+        pub fn fullScreenChangeSignal(backend: *Window) *rad.Signal(&.{bool}) {
+            switch (backend.*) {
+                .custom => |*b| {
+                    return b.fullScreenChangeSignal();
+                },
+            }
+        }
     };
 
     pub const Event = enum {

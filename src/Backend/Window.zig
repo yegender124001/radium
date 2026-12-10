@@ -26,10 +26,35 @@ pub const VTable = struct {
     deinit: *const fn (*anyopaque, std.mem.Allocator) void,
     resize: *const fn (*anyopaque, @Vector(2, u32)) void,
     closeSignal: *const fn (*anyopaque) *rad.Signal(&.{}),
+    widthChangeSignal: *const fn (*anyopaque) *rad.Signal(&.{u32}),
+    heightChangeSignal: *const fn (*anyopaque) *rad.Signal(&.{u32}),
+    maximizeChangeSignal: *const fn (*anyopaque) *rad.Signal(&.{bool}),
+    minimizeChangeSignal: *const fn (*anyopaque) *rad.Signal(&.{bool}),
+    fullScreenChangeSignal: *const fn (*anyopaque) *rad.Signal(&.{bool}),
 };
 
 pub fn deinit(window: *Window, allocator: std.mem.Allocator) void {
     window.vtable.deinit(window.ptr, allocator);
+}
+
+pub fn widthChangeSignal(window: *Window) *rad.Signal(&.{u32}) {
+    return window.vtable.widthChangeSignal(window.ptr);
+}
+
+pub fn heightChangeSignal(window: *Window) *rad.Signal(&.{u32}) {
+    return window.vtable.heightChangeSignal(window.ptr);
+}
+
+pub fn maximizeChangeSignal(window: *Window) *rad.Signal(&.{bool}) {
+    return window.vtable.maximizeChangeSignal(window.ptr);
+}
+
+pub fn minimizeChangeSignal(window: *Window) *rad.Signal(&.{bool}) {
+    return window.vtable.minimizeChangeSignal(window.ptr);
+}
+
+pub fn fullScreenChangeSignal(window: *Window) *rad.Signal(&.{bool}) {
+    return window.vtable.fullScreenChangeSignal(window.ptr);
 }
 
 pub fn closeSignal(window: *Window) *rad.Signal(&.{}) {
@@ -45,12 +70,22 @@ pub fn resize(window: *Window, size: @Vector(2, u32)) void {
 const dummyState = struct {
     currentSize: @Vector(2, u32) = .{ 0, 0 },
     closeSignal: rad.Signal(&.{}) = .{},
+    widthChangeSignal: rad.Signal(&.{u32}) = .{},
+    heightChangeSignal: rad.Signal(&.{u32}) = .{},
+    maximizeChangeSignal: rad.Signal(&.{bool}) = .{},
+    minimizeChangeSignal: rad.Signal(&.{bool}) = .{},
+    fullScreenChangeSignal: rad.Signal(&.{bool}) = .{},
 };
 
 const dummyTable: VTable = .{
     .deinit = noDeinit,
     .closeSignal = noCloseSignal,
     .resize = noResize,
+    .fullScreenChangeSignal = noFullScreenChangeSignal,
+    .heightChangeSignal = noHeightChangeSignal,
+    .maximizeChangeSignal = noMaximizeChangeSignal,
+    .minimizeChangeSignal = noMinimizeChangeSignal,
+    .widthChangeSignal = noWidthChangeSignal,
 };
 
 fn noDeinit(ptr: *anyopaque, allocator: std.mem.Allocator) void {
@@ -58,8 +93,38 @@ fn noDeinit(ptr: *anyopaque, allocator: std.mem.Allocator) void {
 
     const state: *dummyState = @ptrCast(@alignCast(ptr));
     state.closeSignal.deinit(allocator);
+    state.widthChangeSignal.deinit(allocator);
+    state.heightChangeSignal.deinit(allocator);
+    state.maximizeChangeSignal.deinit(allocator);
+    state.minimizeChangeSignal.deinit(allocator);
+    state.fullScreenChangeSignal.deinit(allocator);
 
     allocator.destroy(state);
+}
+
+fn noWidthChangeSignal(ptr: *anyopaque) *rad.Signal(&.{u32}) {
+    const state: *dummyState = @ptrCast(@alignCast(ptr));
+    return &state.widthChangeSignal;
+}
+
+fn noHeightChangeSignal(ptr: *anyopaque) *rad.Signal(&.{u32}) {
+    const state: *dummyState = @ptrCast(@alignCast(ptr));
+    return &state.heightChangeSignal;
+}
+
+fn noMaximizeChangeSignal(ptr: *anyopaque) *rad.Signal(&.{bool}) {
+    const state: *dummyState = @ptrCast(@alignCast(ptr));
+    return &state.maximizeChangeSignal;
+}
+
+fn noMinimizeChangeSignal(ptr: *anyopaque) *rad.Signal(&.{bool}) {
+    const state: *dummyState = @ptrCast(@alignCast(ptr));
+    return &state.minimizeChangeSignal;
+}
+
+fn noFullScreenChangeSignal(ptr: *anyopaque) *rad.Signal(&.{bool}) {
+    const state: *dummyState = @ptrCast(@alignCast(ptr));
+    return &state.fullScreenChangeSignal;
 }
 
 fn noCloseSignal(ptr: *anyopaque) *rad.Signal(&.{}) {
