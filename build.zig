@@ -22,6 +22,27 @@ pub fn build(b: *std.Build) void {
     const optimize = b.standardOptimizeOption(.{});
     const llvm = b.option(bool, "llvm", "Use llvm for compiling");
 
+    const c = b.addTranslateC(.{
+        .optimize = optimize,
+        .target = target,
+        .root_source_file = b.path("external/skia/include/c/rad_all_skia.h"),
+    });
+    c.addIncludePath(b.path("external/skia/"));
+    const skiaCModule = c.createModule();
+
+    const skia = b.addModule("skia", .{
+        .root_source_file = b.path("external/skia/root.zig"),
+        .target = target,
+        .optimize = optimize,
+        .imports = &.{
+            .{ .module = skiaCModule, .name = "skia_c" },
+        },
+    });
+    skia.linkSystemLibrary("SkiaSharp", .{
+        .needed = true,
+        .preferred_link_mode = .dynamic,
+    });
+
     const scanner = Scanner.create(b, .{});
     const wayland = b.createModule(.{ .root_source_file = scanner.result });
 
@@ -52,8 +73,12 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
         .link_libc = true,
         .target = target,
+        .imports = &.{
+            .{ .module = wayland, .name = "zig-wayland" },
+            .{ .module = skia, .name = "skia" },
+        },
     });
-    radium_module.addImport("zig-wayland", wayland);
+
     radium_module.linkSystemLibrary("wayland-client", .{});
 
     const tests = b.addTest(.{
@@ -71,9 +96,11 @@ pub fn build(b: *std.Build) void {
             .root_source_file = b.path("gallery/main.zig"),
             .optimize = optimize,
             .target = target,
+            .imports = &.{
+                .{ .module = radium_module, .name = "radium" },
+            },
         }),
     });
-    gallery.root_module.addImport("radium", radium_module);
     b.installArtifact(gallery);
 
     const run_gallery = b.addRunArtifact(gallery);
