@@ -1,5 +1,6 @@
-//! Radium - Root of radium mdoule
-//! Copyright (C) 2026 Yegender Jangid
+//! Copyright (C) 2026 Yegender Kumar
+//!
+//! This file is part of this project.
 //!
 //! This program is free software: you can redistribute it and/or modify
 //! it under the terms of the GNU Lesser General Public License as published by
@@ -8,25 +9,18 @@
 //!
 //! This program is distributed in the hope that it will be useful,
 //! but WITHOUT ANY WARRANTY; without even the implied warranty of
-//! MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+//! MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 //! GNU Lesser General Public License for more details.
 //!
 //! You should have received a copy of the GNU Lesser General Public License
-//! along with this program. If not, see <https://gnu.org>.
-//!
+//! along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 const std = @import("std");
 
-pub const App = @import("App.zig");
-pub const Backend = @import("Backend.zig");
+pub const Application = @import("Application.zig");
 pub const Window = @import("Window.zig");
-pub const Item = @import("Item.zig");
-pub const Layout = @import("Layout.zig");
-pub const MouseArea = @import("MouseArea.zig");
-pub const Rectangle = @import("Rectangle.zig");
-pub const WaylandBackend = @import("Wayland/Backend.zig");
-
-pub const Vector2 = @Vector(2, i32);
+pub const Panel = @import("Panel.zig");
+pub const Backend = @import("Backend.zig").Backend;
 
 pub const Color = struct {
     r: u8 = 0,
@@ -75,6 +69,25 @@ pub fn Signal(comptime ArgsTypes: []const type) type {
             }
         }
     };
+}
+
+pub fn Property(comptime T: type) type {
+    const Wrapper = struct {
+        value: T,
+        onChanged: Signal(&.{T}) = .{},
+
+        pub fn init(value: T) @This() {
+            return .{
+                .value = value,
+            };
+        }
+
+        pub fn deinit(wrapper: *@This(), allocator: std.mem.Allocator) void {
+            wrapper.onChanged.deinit(allocator);
+        }
+    };
+
+    return Wrapper;
 }
 
 test "Signal" {
