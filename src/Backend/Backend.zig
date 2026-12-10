@@ -19,6 +19,7 @@ const std = @import("std");
 const Backend = @This();
 const rad = @import("../root.zig");
 const Window = @import("Window.zig");
+const Panel = @import("Panel.zig");
 
 ptr: *anyopaque,
 vtable: *const VTable,
@@ -26,8 +27,8 @@ vtable: *const VTable,
 pub const VTable = struct {
     deinit: *const fn (*anyopaque) void,
     dispatchEvents: *const fn (*anyopaque) rad.Backend.Error!rad.Backend.Event,
-    newWindow: *const fn (*anyopaque, rad.Window.Options, allocator: std.mem.Allocator) anyerror!Window,
-    newPanel: *const fn (*anyopaque, rad.Panel.Options) void,
+    newWindow: *const fn (*anyopaque, rad.Window.Options, std.mem.Allocator) anyerror!Window,
+    newPanel: *const fn (*anyopaque, rad.Panel.Options, std.mem.Allocator) anyerror!Panel,
 };
 
 pub fn deinit(backend: *Backend) void {
@@ -38,8 +39,8 @@ pub fn newWindow(backend: *Backend, options: rad.Window.Options, allocator: std.
     return try backend.vtable.newWindow(backend.ptr, options, allocator);
 }
 
-pub fn newPanel(backend: *Backend, options: rad.Panel.Options) void {
-    backend.vtable.newPanel(backend.ptr, options);
+pub fn newPanel(backend: *Backend, options: rad.Panel.Options, allocator: std.mem.Allocator) !Panel {
+    return try backend.vtable.newPanel(backend.ptr, options, allocator);
 }
 
 pub fn dispatchEvents(backend: *Backend) rad.Backend.Error!rad.Backend.Event {
@@ -80,8 +81,9 @@ fn noNewWindow(_: *anyopaque, options: rad.Window.Options, allocator: std.mem.Al
     return try Window.dummyWindow(options, allocator);
 }
 
-fn noNewPanel(_: *anyopaque, _: rad.Panel.Options) void {
+fn noNewPanel(_: *anyopaque, options: rad.Panel.Options, allocator: std.mem.Allocator) !Panel {
     std.log.debug("Asked dummy to create a new panel", .{});
+    return Panel.dummyPanel(options, allocator);
 }
 
 const dummyVTable: VTable = .{

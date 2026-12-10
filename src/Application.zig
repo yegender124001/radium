@@ -53,6 +53,6 @@ pub fn createWindow(app: *Application, options: rad.Window.Options, allocator: s
     return try rad.Window.new(app, options, allocator);
 }
 
-pub fn createPanel(app: *Application, options: rad.Panel.Options) !rad.Panel {
-    return try rad.Panel.new(app, options);
+pub fn createPanel(app: *Application, options: rad.Panel.Options, allocator: std.mem.Allocator) !*rad.Panel {
+    return try rad.Panel.new(app, options, allocator);
 }

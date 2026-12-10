@@ -191,6 +191,56 @@ pub const Backend = union(enum) {
         }
     };
 
+    pub const Panel = union(enum) {
+        custom: @import("Backend/Panel.zig"),
+
+        pub fn deinit(panel: *Panel, allocator: std.mem.Allocator) void {
+            switch (panel.*) {
+                .custom => |*b| b.deinit(allocator),
+            }
+        }
+        pub fn closeSignal(panel: *Panel) *rad.Signal(&.{}) {
+            switch (panel.*) {
+                .custom => |*b| return b.closeSignal(),
+            }
+        }
+        pub fn setWidth(panel: *Panel, value: u32) void {
+            switch (panel.*) {
+                .custom => |*b| b.setWidth(value),
+            }
+        }
+        pub fn setHeight(panel: *Panel, value: u32) void {
+            switch (panel.*) {
+                .custom => |*b| b.setHeight(value),
+            }
+        }
+        pub fn setExclusiveZone(panel: *Panel, value: u32) void {
+            switch (panel.*) {
+                .custom => |*b| b.setExclusiveZone(value),
+            }
+        }
+        pub fn setMargin(panel: *Panel, value: u32) void {
+            switch (panel.*) {
+                .custom => |*b| b.setMargin(value),
+            }
+        }
+        pub fn setKeyboardInteractivity(panel: *Panel, value: rad.Panel.KeyboardInteractivity) void {
+            switch (panel.*) {
+                .custom => |*b| b.setKeyboardInteractivity(value),
+            }
+        }
+        pub fn setLayer(panel: *Panel, value: rad.Panel.Layer) void {
+            switch (panel.*) {
+                .custom => |*b| b.setLayer(value),
+            }
+        }
+        pub fn setAnchor(panel: *Panel, value: rad.Panel.Anchor) void {
+            switch (panel.*) {
+                .custom => |*b| b.setAnchor(value),
+            }
+        }
+    };
+
     pub const Event = enum {
         Success,
         ShutDown,
@@ -229,10 +279,10 @@ pub const Backend = union(enum) {
         }
     }
 
-    pub fn newPanel(backend: *Backend, options: rad.Panel.Options) void {
+    pub fn newPanel(backend: *Backend, options: rad.Panel.Options, allocator: std.mem.Allocator) !Panel {
         switch (backend.*) {
             .custom => |*b| {
-                b.newPanel(options);
+                return .{ .custom = try b.newPanel(options, allocator) };
             },
         }
     }

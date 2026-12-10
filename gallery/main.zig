@@ -8,8 +8,8 @@ pub fn main(init: std.process.Init) !void {
     var window = try app.createWindow(.{}, init.gpa);
     defer window.deinit(init.gpa);
 
-    var panel = try app.createPanel(.{});
-    defer panel.deinit();
+    var panel = try app.createPanel(.{}, init.gpa);
+    defer panel.deinit(init.gpa);
 
     try app.run();
 }
