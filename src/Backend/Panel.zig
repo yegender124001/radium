@@ -10,6 +10,7 @@ pub const VTable = struct {
     deinit: *const fn (*anyopaque, std.mem.Allocator) void,
     // EVENTS
     closeSignal: *const fn (*anyopaque) *rad.Signal(&.{}),
+    readySignal: *const fn (*anyopaque) *rad.Signal(&.{}),
     // REQUESTS
     setWidth: *const fn (*anyopaque, u32) void,
     setHeight: *const fn (*anyopaque, u32) void,
@@ -25,6 +26,9 @@ pub fn deinit(panel: *Panel, allocator: std.mem.Allocator) void {
 }
 pub fn closeSignal(panel: *Panel) *rad.Signal(&.{}) {
     return panel.vtable.closeSignal(panel.ptr);
+}
+pub fn readySignal(panel: *Panel) *rad.Signal(&.{}) {
+    return panel.vtable.readySignal(panel.ptr);
 }
 pub fn setWidth(panel: *Panel, value: u32) void {
     panel.vtable.setWidth(panel.ptr, value);
@@ -50,18 +54,25 @@ pub fn setAnchor(panel: *Panel, value: rad.Panel.Anchor) void {
 
 // Dummy backend implementation
 const DummyPanelState = struct {
-    closeSignal: rad.Signal(&.{}),
+    closeSignal: rad.Signal(&.{}) = .{},
+    readySignal: rad.Signal(&.{}) = .{},
 };
 
 fn noDeinit(ptr: *anyopaque, allocator: std.mem.Allocator) void {
     const state: *DummyPanelState = @ptrCast(@alignCast(ptr));
     state.closeSignal.deinit(allocator);
+    state.readySignal.deinit(allocator);
     allocator.destroy(state);
 }
 fn noCloseSignal(ptr: *anyopaque) *rad.Signal(&.{}) {
     const state: *DummyPanelState = @ptrCast(@alignCast(ptr));
     return &state.closeSignal;
 }
+fn noReadySignal(ptr: *anyopaque) *rad.Signal(&.{}) {
+    const state: *DummyPanelState = @ptrCast(@alignCast(ptr));
+    return &state.readySignal;
+}
+
 fn noSetWidth(_: *anyopaque, _: u32) void {}
 fn noSetHeight(_: *anyopaque, _: u32) void {}
 fn noSetExclusiveZone(_: *anyopaque, _: u32) void {}
@@ -80,13 +91,12 @@ const dummyVTable: VTable = .{
     .setKeyboardInteractivity = noSetKeyboardInteractivity,
     .setLayer = noSetLayer,
     .setAnchor = noSetAnchor,
+    .readySignal = noReadySignal,
 };
 
 pub fn dummyPanel(_: rad.Panel.Options, allocator: std.mem.Allocator) !Panel {
     const state = try allocator.create(DummyPanelState);
-    state.* = .{
-        .closeSignal = .{},
-    };
+    state.* = .{};
     return .{
         .ptr = @ptrCast(state),
         .vtable = &dummyVTable,

@@ -34,6 +34,7 @@ pub const VTable = struct {
 
     // EVENTS
     closeSignal: *const fn (*anyopaque) *rad.Signal(&.{}),
+    readySignal: *const fn (*anyopaque) *rad.Signal(&.{}), // OR RENAME IT TO FRAME
     widthChangeSignal: *const fn (*anyopaque) *rad.Signal(&.{u32}),
     heightChangeSignal: *const fn (*anyopaque) *rad.Signal(&.{u32}),
     maximizeChangeSignal: *const fn (*anyopaque) *rad.Signal(&.{bool}),
@@ -59,6 +60,10 @@ pub const VTable = struct {
 
 pub fn closeWindow(window: *Window) void {
     window.vtable.closeWindow(window.ptr);
+}
+
+pub fn readySignal(window: *Window) *rad.Signal(&.{}) {
+    return window.vtable.readySignal(window.ptr);
 }
 
 pub fn setTitle(window: *Window, title: []const u8) void {
@@ -146,6 +151,7 @@ pub fn resize(window: *Window, size: @Vector(2, u32)) void {
 const dummyState = struct {
     currentSize: @Vector(2, u32) = .{ 0, 0 },
     closeSignal: rad.Signal(&.{}) = .{},
+    readySignal: rad.Signal(&.{}) = .{},
     widthChangeSignal: rad.Signal(&.{u32}) = .{},
     heightChangeSignal: rad.Signal(&.{u32}) = .{},
     maximizeChangeSignal: rad.Signal(&.{bool}) = .{},
@@ -157,6 +163,7 @@ fn noDeinit(ptr: *anyopaque, allocator: std.mem.Allocator) void {
     std.log.debug("Window Deinited", .{});
     const state: *dummyState = @ptrCast(@alignCast(ptr));
     state.closeSignal.deinit(allocator);
+    state.readySignal.deinit(allocator);
     state.widthChangeSignal.deinit(allocator);
     state.heightChangeSignal.deinit(allocator);
     state.maximizeChangeSignal.deinit(allocator);
@@ -180,6 +187,7 @@ fn noSetMinimumSize(_: *anyopaque, _: @Vector(2, u32)) void {}
 fn noSetMaximumSize(_: *anyopaque, _: @Vector(2, u32)) void {}
 
 const dummyTable: VTable = .{
+    .readySignal = noReadySignal,
     .deinit = noDeinit,
     .closeSignal = noCloseSignal,
     .resize = noResize,
@@ -206,6 +214,11 @@ const dummyTable: VTable = .{
 fn noWidthChangeSignal(ptr: *anyopaque) *rad.Signal(&.{u32}) {
     const state: *dummyState = @ptrCast(@alignCast(ptr));
     return &state.widthChangeSignal;
+}
+
+fn noReadySignal(ptr: *anyopaque) *rad.Signal(&.{}) {
+    const state: *dummyState = @ptrCast(@alignCast(ptr));
+    return &state.readySignal;
 }
 
 fn noHeightChangeSignal(ptr: *anyopaque) *rad.Signal(&.{u32}) {
