@@ -20,15 +20,21 @@ const rad = @import("root.zig");
 const Application = @This();
 
 pub const Options = struct {
-    backend: rad.Backend = .dummy(),
+    backend: ?rad.Backend = null,
 };
 
 backend: rad.Backend,
 
-pub fn init(options: Options) !Application {
-    return .{
-        .backend = options.backend,
-    };
+pub fn init(options: Options, allocator: std.mem.Allocator) !Application {
+    if (options.backend) |backend| {
+        return .{
+            .backend = backend,
+        };
+    } else {
+        return .{
+            .backend = try .dummy(allocator),
+        };
+    }
 }
 
 pub fn run(app: *Application) anyerror!void {
@@ -45,8 +51,8 @@ pub fn run(app: *Application) anyerror!void {
     }
 }
 
-pub fn deinit(app: *Application) void {
-    app.backend.deinit();
+pub fn deinit(app: *Application, allocator: std.mem.Allocator) void {
+    app.backend.deinit(allocator);
 }
 
 pub fn createWindow(app: *Application, options: rad.Window.Options, allocator: std.mem.Allocator) !*rad.Window {

@@ -18,21 +18,21 @@
 const std = @import("std");
 const Backend = @This();
 const rad = @import("../root.zig");
-const Window = @import("Window.zig");
-const Panel = @import("Panel.zig");
+pub const Window = @import("Window.zig");
+pub const Panel = @import("Panel.zig");
 
 ptr: *anyopaque,
 vtable: *const VTable,
 
 pub const VTable = struct {
-    deinit: *const fn (*anyopaque) void,
+    deinit: *const fn (*anyopaque, allocator: std.mem.Allocator) void,
     dispatchEvents: *const fn (*anyopaque) rad.Backend.Error!rad.Backend.Event,
     newWindow: *const fn (*anyopaque, rad.Window.Options, std.mem.Allocator) anyerror!Window,
     newPanel: *const fn (*anyopaque, rad.Panel.Options, std.mem.Allocator) anyerror!Panel,
 };
 
-pub fn deinit(backend: *Backend) void {
-    backend.vtable.deinit(backend.ptr);
+pub fn deinit(backend: *Backend, allocator: std.mem.Allocator) void {
+    backend.vtable.deinit(backend.ptr, allocator);
 }
 
 pub fn newWindow(backend: *Backend, options: rad.Window.Options, allocator: std.mem.Allocator) !Window {
@@ -47,20 +47,26 @@ pub fn dispatchEvents(backend: *Backend) rad.Backend.Error!rad.Backend.Event {
     return try backend.vtable.dispatchEvents(backend.ptr);
 }
 
+// ------------------ WAYLAND(Experimental) BACKEND ------------------
+
+pub const wayland = @import("Wayland/Backend.zig").initBackend;
+
 // ------------------ DUMMY BACKEND --------------------
 
-const dummyState = struct {
+const DummyState = struct {
     counter: u8 = 0,
     stopAt: u8 = 8,
 };
 
-fn noDeinit(_: *anyopaque) void {
+fn noDeinit(ptr: *anyopaque, allocator: std.mem.Allocator) void {
     std.log.debug("Dummy Backend Deinitialized", .{});
+    const state: *DummyState = @ptrCast(@alignCast(ptr));
+    allocator.destroy(state);
 }
 
 fn noDispatchEvents(ptr: *anyopaque) rad.Backend.Error!rad.Backend.Event {
     // Comments in the vim looks too cool, try yourself
-    const state: *dummyState = @ptrCast(@alignCast(ptr));
+    const state: *DummyState = @ptrCast(@alignCast(ptr));
     if (state.counter == 0) {
         std.log.debug("Dummy Backend closes when the counter hits 7", .{});
     }
@@ -93,9 +99,11 @@ const dummyVTable: VTable = .{
     .newPanel = noNewPanel,
 };
 
-pub fn dummy() Backend {
+pub fn dummy(allocator: std.mem.Allocator) !Backend {
+    const state = try allocator.create(DummyState);
+    state.* = .{};
     return .{
         .vtable = &dummyVTable,
-        .ptr = @ptrCast(@constCast(&dummyState{})),
+        .ptr = @ptrCast(state),
     };
 }

@@ -252,10 +252,10 @@ pub const Backend = union(enum) {
 
     custom: @import("Backend/Backend.zig"),
 
-    pub fn deinit(backend: *Backend) void {
+    pub fn deinit(backend: *Backend, allocator: std.mem.Allocator) void {
         switch (backend.*) {
             .custom => |*b| {
-                b.deinit();
+                b.deinit(allocator);
             },
         }
     }
@@ -287,9 +287,15 @@ pub const Backend = union(enum) {
         }
     }
 
-    pub fn dummy() Backend {
+    pub fn dummy(allocator: std.mem.Allocator) !Backend {
         return .{
-            .custom = .dummy(),
+            .custom = try .dummy(allocator),
+        };
+    }
+
+    pub fn wayland(allocator: std.mem.Allocator) !Backend {
+        return .{
+            .custom = try .wayland(allocator),
         };
     }
 };

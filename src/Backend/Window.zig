@@ -34,7 +34,6 @@ pub const VTable = struct {
 
     // EVENTS
     closeSignal: *const fn (*anyopaque) *rad.Signal(&.{}),
-    readySignal: *const fn (*anyopaque) *rad.Signal(&.{}), // OR RENAME IT TO FRAME
     widthChangeSignal: *const fn (*anyopaque) *rad.Signal(&.{u32}),
     heightChangeSignal: *const fn (*anyopaque) *rad.Signal(&.{u32}),
     maximizeChangeSignal: *const fn (*anyopaque) *rad.Signal(&.{bool}),
@@ -56,14 +55,20 @@ pub const VTable = struct {
     stopResizeToPointer: *const fn (*anyopaque, Edge) void,
     setMinimumSize: *const fn (*anyopaque, @Vector(2, u32)) void,
     setMaximumSize: *const fn (*anyopaque, @Vector(2, u32)) void,
+
+    // FOR RENDER
+    frameSignal: *const fn (*anyopaque) *rad.Signal(&.{}),
+    // requestFrame: *const fn (*anyopaque) void,
+    // beginFrame: *const fn (*anyopaque) ?*rad.Skia.Canvas,
+    // present: *const fn (*anyopaque, damage: @Vector(4, i32)) void,
 };
 
 pub fn closeWindow(window: *Window) void {
     window.vtable.closeWindow(window.ptr);
 }
 
-pub fn readySignal(window: *Window) *rad.Signal(&.{}) {
-    return window.vtable.readySignal(window.ptr);
+pub fn frameSignal(window: *Window) *rad.Signal(&.{}) {
+    return window.vtable.frameSignal(window.ptr);
 }
 
 pub fn setTitle(window: *Window, title: []const u8) void {
@@ -151,7 +156,7 @@ pub fn resize(window: *Window, size: @Vector(2, u32)) void {
 const dummyState = struct {
     currentSize: @Vector(2, u32) = .{ 0, 0 },
     closeSignal: rad.Signal(&.{}) = .{},
-    readySignal: rad.Signal(&.{}) = .{},
+    frameSignal: rad.Signal(&.{}) = .{},
     widthChangeSignal: rad.Signal(&.{u32}) = .{},
     heightChangeSignal: rad.Signal(&.{u32}) = .{},
     maximizeChangeSignal: rad.Signal(&.{bool}) = .{},
@@ -163,7 +168,7 @@ fn noDeinit(ptr: *anyopaque, allocator: std.mem.Allocator) void {
     std.log.debug("Window Deinited", .{});
     const state: *dummyState = @ptrCast(@alignCast(ptr));
     state.closeSignal.deinit(allocator);
-    state.readySignal.deinit(allocator);
+    state.frameSignal.deinit(allocator);
     state.widthChangeSignal.deinit(allocator);
     state.heightChangeSignal.deinit(allocator);
     state.maximizeChangeSignal.deinit(allocator);
@@ -187,7 +192,7 @@ fn noSetMinimumSize(_: *anyopaque, _: @Vector(2, u32)) void {}
 fn noSetMaximumSize(_: *anyopaque, _: @Vector(2, u32)) void {}
 
 const dummyTable: VTable = .{
-    .readySignal = noReadySignal,
+    .frameSignal = noFrameSignal,
     .deinit = noDeinit,
     .closeSignal = noCloseSignal,
     .resize = noResize,
@@ -216,9 +221,9 @@ fn noWidthChangeSignal(ptr: *anyopaque) *rad.Signal(&.{u32}) {
     return &state.widthChangeSignal;
 }
 
-fn noReadySignal(ptr: *anyopaque) *rad.Signal(&.{}) {
+fn noFrameSignal(ptr: *anyopaque) *rad.Signal(&.{}) {
     const state: *dummyState = @ptrCast(@alignCast(ptr));
-    return &state.readySignal;
+    return &state.frameSignal;
 }
 
 fn noHeightChangeSignal(ptr: *anyopaque) *rad.Signal(&.{u32}) {
