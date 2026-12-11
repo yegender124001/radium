@@ -75,7 +75,7 @@ fn noDispatchEvents(ptr: *anyopaque) rad.Backend.Error!rad.Backend.Event {
     }
 
     if (state.counter == state.stopAt) {
-        return .ShutDown;
+        return .Shutdown;
     }
     std.log.debug("Counter At: {}", .{state.counter});
     state.counter += 1;

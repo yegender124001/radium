@@ -269,6 +269,7 @@ pub fn noNewWindow(backend: *WlBackend, options: rad.Window.Options, allocator: 
     win.wlSurface.?.commit();
 
     try win.setupShmPool();
+    _ = backend.totalWindows.fetchAdd(1, .monotonic);
     return .{
         .ptr = @ptrCast(win),
         .vtable = &VTable,
@@ -328,6 +329,10 @@ pub fn closeWindow(win: *WlWindow) void {
     if (win.wlSurface) |srfc| {
         srfc.destroy();
     }
+    win.xdgToplevel = null;
+    win.xdgSurface = null;
+    win.wlSurface = null;
+    _ = win.backend.totalWindows.fetchSub(1, .acq_rel);
 }
 pub fn setTitle(win: *WlWindow, title: []const u8) void {
     var buf: [256]u8 = undefined;

@@ -44,7 +44,7 @@ pub fn run(app: *Application) anyerror!void {
         };
         switch (event) {
             .Success => {},
-            .ShutDown => {
+            .Shutdown => {
                 break;
             },
         }

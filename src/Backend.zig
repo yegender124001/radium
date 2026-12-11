@@ -265,7 +265,7 @@ pub const Backend = union(enum) {
 
     pub const Event = enum {
         Success,
-        ShutDown,
+        Shutdown,
     };
 
     pub const Error = error{

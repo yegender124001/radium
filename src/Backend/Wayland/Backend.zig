@@ -32,6 +32,7 @@ pub const Global = struct {
 allocator: std.mem.Allocator,
 display: *wl.Display,
 registry: *wl.Registry,
+totalWindows: std.atomic.Value(u32) = .init(0),
 xdgWmBase: *xdg.WmBase,
 compositor: *wl.Compositor,
 shm: *wl.Shm,
@@ -67,10 +68,10 @@ pub fn deinit(backend: *WlBackend, allocator: std.mem.Allocator) void {
 }
 
 pub fn dispatchEvent(backend: *WlBackend) rad.Backend.Error!rad.Backend.Event {
-    switch (backend.display.dispatch()) {
-        .SUCCESS => return .Success,
-        else => return rad.Backend.Error.Crashed,
-    }
+    const totalWindows = backend.totalWindows.load(.acquire);
+    if (totalWindows == 0) return .Shutdown;
+    _ = backend.display.dispatch();
+    return .Success;
 }
 
 pub fn initBackend(allocator: std.mem.Allocator) !Backend {
