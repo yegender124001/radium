@@ -24,7 +24,7 @@ const WlBackend = @import("Backend.zig");
 const rad = @import("../../root.zig");
 const Backend = @import("../Backend.zig");
 
-// EVENTS
+backend: *WlBackend,
 closeSignal: rad.Signal(&.{}) = .{},
 widthChangeSignal: rad.Signal(&.{u32}) = .{},
 frameSignal: rad.Signal(&.{}) = .{},
@@ -33,14 +33,18 @@ maximizeChangeSignal: rad.Signal(&.{bool}) = .{},
 minimizeChangeSignal: rad.Signal(&.{bool}) = .{},
 fullScreenChangeSignal: rad.Signal(&.{bool}) = .{},
 frameCb: ?*wl.Callback = null,
-wlSurface: *wl.Surface,
-xdgSurface: *xdg.Surface,
+wlSurface: ?*wl.Surface,
+xdgSurface: ?*xdg.Surface,
+xdgToplevel: ?*xdg.Toplevel,
 width: i32 = 0,
 height: i32 = 0,
-xdgToplevel: *xdg.Toplevel,
-fd: std.os.linux.fd_t = 0,
+allocator: std.mem.Allocator,
+ptr: [*]align(std.heap.page_size_min) u8 = undefined,
+maxPoolSize: usize = 0,
+fd: usize = 0,
+currentBuffer: ?*WlBuffer = null,
 shmPool: *wl.ShmPool,
-buffers: [2]WlBuffer = undefined,
+buffers: std.ArrayListUnmanaged(*WlBuffer) = .empty,
 
 fn bufferListener(_: *wl.Buffer, event: wl.Buffer.Event, buffer: *WlBuffer) void {
     switch (event) {
@@ -53,6 +57,7 @@ fn bufferListener(_: *wl.Buffer, event: wl.Buffer.Event, buffer: *WlBuffer) void
 pub const WlBuffer = struct {
     buffer: *wl.Buffer,
     released: bool,
+    offset: u32,
     skiaSurface: *rad.Skia.sk_surface_t,
 };
 
@@ -67,16 +72,17 @@ fn frameListener(cb: *wl.Callback, event: wl.Callback.Event, window: *WlWindow) 
 }
 
 pub fn requestFrame(window: *WlWindow) !void {
-    window.frameCb = try window.wlSurface.frame();
+    window.frameCb = null;
+    if (window.wlSurface) |srfc| window.frameCb = try srfc.frame();
     window.frameCb.?.setListener(*WlWindow, frameListener, window);
 }
 
 pub fn present(window: *WlWindow) void {
-    window.wlSurface.commit();
+    if (window.wlSurface) |srfc| srfc.commit();
 }
 
 pub fn damageRegion(window: *WlWindow, rect: @Vector(4, u32)) void {
-    window.wlSurface.damage(@intCast(rect[0]), @intCast(rect[1]), @intCast(rect[2]), @intCast(rect[3]));
+    if (window.wlSurface) |srfc| srfc.damage(@intCast(rect[0]), @intCast(rect[1]), @intCast(rect[2]), @intCast(rect[3]));
 }
 
 fn surfaceListener(surf: *wl.Surface, event: wl.Surface.Event, window: *WlWindow) void {
@@ -91,7 +97,50 @@ fn xdgSurfaceListener(surf: *xdg.Surface, event: xdg.Surface.Event, window: *WlW
     switch (event) {
         .configure => |e| {
             surf.ackConfigure(e.serial);
-            window.frameSignal.emit(.{});
+            window.resizeShmPool() catch return;
+            window.currentBuffer = window.getReadyBuffer();
+            if (window.currentBuffer) |buff| {
+                window.wlSurface.?.attach(buff.buffer, 0, 0);
+                buff.released = false;
+                window.frameSignal.emit(.{});
+                const canvas = buff.skiaSurface.sk_surface_get_canvas().?;
+
+                const paint = rad.Skia.sk_paint_new().?;
+                defer paint.delete();
+
+                paint.sk_paint_set_antialias(true);
+                paint.sk_paint_set_color(0xFF3366CC);
+
+                canvas.clear(0xffffffff);
+                // rect
+                var rect: rad.Skia.sk_rect_t = .{ .left = 0, .top = 0, .right = @floatFromInt(window.width), .bottom = 70 };
+                canvas.sk_canvas_draw_rect(&rect, paint);
+                rect.top = rect.bottom;
+                rect.bottom = @floatFromInt(window.height);
+                paint.sk_paint_set_color(0xFF33CC66);
+                canvas.sk_canvas_draw_rect(&rect, paint);
+
+                // text
+                const style = rad.Skia.sk_fontstyle_new(400, 5, rad.Skia.UPRIGHT_SK_FONT_STYLE_SLANT).?;
+                defer style.delete();
+
+                const fontMgr = rad.Skia.sk_fontmgr_create_default().?;
+                defer fontMgr.unref();
+
+                const typeface = rad.Skia.sk_fontmgr_match_family_style(fontMgr, "sans-serif", style).?;
+                defer typeface.unref();
+
+                const font = rad.Skia.sk_font_new_with_values(typeface, 16.0, 1.0, 0.0).?;
+                defer font.delete();
+                font.sk_font_set_edging(rad.Skia.SUBPIXEL_ANTIALIAS_SK_FONT_EDGING);
+
+                // per frame
+                const text = "Hello, Radium";
+                paint.sk_paint_set_color(0xFF000000);
+                canvas.sk_canvas_draw_simple_text(text, text.len, rad.Skia.UTF8_SK_TEXT_ENCODING, 20, 40, font, paint);
+            }
+            window.damageRegion(.{ 0, 0, @intCast(window.width), @intCast(window.height) });
+            window.present();
         },
     }
 }
@@ -100,6 +149,7 @@ fn xdgToplevelListener(_: *xdg.Toplevel, event: xdg.Toplevel.Event, window: *WlW
     switch (event) {
         .close => {
             window.closeSignal.emit(.{});
+            window.closeWindow();
         },
         .configure => |e| {
             if (e.width == 0 or e.height == 0) return;
@@ -112,24 +162,102 @@ fn xdgToplevelListener(_: *xdg.Toplevel, event: xdg.Toplevel.Event, window: *WlW
     }
 }
 
+fn getReadyBuffer(window: *WlWindow) ?*WlBuffer {
+    for (window.buffers.items) |buff| {
+        if (buff.released) {
+            return buff;
+        }
+    }
+    return null;
+}
+
 fn setupShmPool(window: *WlWindow) !void {
-    _ = window;
+    window.fd = std.os.linux.memfd_create("radium-application", 0);
+
+    const buffers_i_want = 2;
+
+    const singleBufferSize: i64 = @intCast(window.width * window.height * 4);
+    const allBuffersSize: i64 = singleBufferSize * buffers_i_want;
+    _ = std.os.linux.ftruncate(@intCast(window.fd), allBuffersSize);
+
+    window.shmPool = try window.backend.shm.createPool(@intCast(window.fd), @intCast(allBuffersSize));
+
+    window.ptr = @ptrFromInt(std.os.linux.mmap(null, @intCast(allBuffersSize), .{ .READ = true, .WRITE = true }, .{ .TYPE = .SHARED }, @intCast(window.fd), 0));
+    window.maxPoolSize = @intCast(allBuffersSize);
+
+    try window.createBuffers(window.allocator);
+}
+
+fn resizeShmPool(window: *WlWindow) !void {
+    const newSize: usize = @intCast(window.width * window.height * 4 * 2);
+    if (newSize > window.maxPoolSize) {
+        _ = std.os.linux.ftruncate(@intCast(window.fd), @intCast(newSize));
+        window.shmPool.resize(@intCast(newSize));
+        window.maxPoolSize = @intCast(newSize);
+    }
+
+    window.ptr = @ptrFromInt(std.os.linux.mmap(null, @intCast(newSize), .{ .READ = true, .WRITE = true }, .{ .TYPE = .SHARED }, @intCast(window.fd), 0));
+
+    window.destroyBuffers(window.allocator);
+    try window.createBuffers(window.allocator);
+}
+
+fn createBuffers(window: *WlWindow, allocator: std.mem.Allocator) !void {
+    window.buffers = .empty;
+    const buffers_i_want = 2;
+
+    const singleBufferSize: i64 = @intCast(window.width * window.height * 4);
+    inline for (0..buffers_i_want) |i| {
+        const offset: usize = @intCast(i * @as(usize, @intCast(singleBufferSize)));
+        const buffer = try window.shmPool.createBuffer(@intCast(offset), window.width, window.height, window.width * 4, .argb8888);
+        const wlBuffer = try allocator.create(WlBuffer);
+        buffer.setListener(*WlBuffer, bufferListener, wlBuffer);
+        const imageInfo: rad.Skia.sk_imageinfo_t = .{
+            .width = window.width,
+            .height = window.height,
+            .colorType = rad.Skia.BGRA_8888_SK_COLORTYPE,
+            .alphaType = rad.Skia.PREMUL_SK_ALPHATYPE,
+            .colorspace = null,
+        };
+
+        const skiaSurface = rad.Skia.sk_surface_new_raster_direct(&imageInfo, window.ptr + offset, @intCast(window.width * 4), null, null, null).?;
+
+        wlBuffer.* = .{
+            .buffer = buffer,
+            .offset = @intCast(offset),
+            .released = true,
+            .skiaSurface = skiaSurface,
+        };
+        try window.buffers.append(allocator, wlBuffer);
+    }
+}
+
+fn destroyBuffers(window: *WlWindow, allocator: std.mem.Allocator) void {
+    for (window.buffers.items) |buff| {
+        buff.buffer.destroy();
+        buff.skiaSurface.unref();
+        allocator.destroy(buff);
+    }
+    window.buffers.deinit(allocator);
+    window.buffers = .empty;
 }
 
 pub fn noNewWindow(backend: *WlBackend, options: rad.Window.Options, allocator: std.mem.Allocator) !Backend.Window {
     const win = try allocator.create(WlWindow);
 
     win.* = .{
+        .allocator = allocator,
+        .backend = backend,
         .wlSurface = try backend.compositor.createSurface(),
-        .xdgSurface = try backend.xdgWmBase.getXdgSurface(win.wlSurface),
-        .xdgToplevel = try win.xdgSurface.getToplevel(),
+        .xdgSurface = try backend.xdgWmBase.getXdgSurface(win.wlSurface.?),
+        .xdgToplevel = try win.xdgSurface.?.getToplevel(),
         .width = @intCast(options.width),
         .height = @intCast(options.height),
         .shmPool = undefined,
     };
-    win.wlSurface.setListener(*WlWindow, surfaceListener, win);
-    win.xdgSurface.setListener(*WlWindow, xdgSurfaceListener, win);
-    win.xdgToplevel.setListener(*WlWindow, xdgToplevelListener, win);
+    win.wlSurface.?.setListener(*WlWindow, surfaceListener, win);
+    win.xdgSurface.?.setListener(*WlWindow, xdgSurfaceListener, win);
+    win.xdgToplevel.?.setListener(*WlWindow, xdgToplevelListener, win);
 
     win.setAppId(options.appId);
     win.setTitle(options.title);
@@ -138,7 +266,7 @@ pub fn noNewWindow(backend: *WlBackend, options: rad.Window.Options, allocator: 
     win.setFullScreen(options.fullScreen);
     win.setMaximize(options.maximize);
     win.setMinimize(options.minimize);
-    win.wlSurface.commit();
+    win.wlSurface.?.commit();
 
     try win.setupShmPool();
     return .{
@@ -148,9 +276,14 @@ pub fn noNewWindow(backend: *WlBackend, options: rad.Window.Options, allocator: 
 }
 
 pub fn deinit(window: *WlWindow, allocator: std.mem.Allocator) void {
-    window.wlSurface.destroy();
-    window.xdgSurface.destroy();
-    window.xdgToplevel.destroy();
+    window.destroyBuffers(allocator);
+    if (window.frameCb) |cb| {
+        cb.destroy();
+    }
+    window.shmPool.destroy();
+    _ = std.os.linux.munmap(window.ptr, window.maxPoolSize);
+    _ = std.os.linux.close(@intCast(window.fd));
+    window.closeWindow();
     window.closeSignal.deinit(allocator);
     window.fullScreenChangeSignal.deinit(allocator);
     window.heightChangeSignal.deinit(allocator);
@@ -186,17 +319,25 @@ pub fn getFrameSignal(self: *WlWindow) *rad.Signal(&.{}) {
 
 // REQUESTS
 pub fn closeWindow(win: *WlWindow) void {
-    _ = win;
+    if (win.xdgToplevel) |top| {
+        top.destroy();
+    }
+    if (win.xdgSurface) |srfc| {
+        srfc.destroy();
+    }
+    if (win.wlSurface) |srfc| {
+        srfc.destroy();
+    }
 }
 pub fn setTitle(win: *WlWindow, title: []const u8) void {
     var buf: [256]u8 = undefined;
     const slice = std.mem.printSentinel(&buf, "{s}", .{title}, 0) catch return;
-    win.xdgToplevel.setTitle(slice);
+    if (win.xdgToplevel) |top| top.setTitle(slice);
 }
 pub fn setAppId(win: *WlWindow, app_id: []const u8) void {
     var buf: [256]u8 = undefined;
     const slice = std.mem.printSentinel(&buf, "{s}", .{app_id}, 0) catch return;
-    win.xdgToplevel.setAppId(slice);
+    if (win.xdgToplevel) |top| top.setAppId(slice);
 }
 pub fn showWindowMenu(win: *WlWindow, x: i32, y: i32) void {
     _ = win;
@@ -209,21 +350,21 @@ pub fn resize(win: *WlWindow, size: @Vector(2, u32)) void {
 }
 pub fn setFullScreen(win: *WlWindow, fullscreen: bool) void {
     if (fullscreen) {
-        win.xdgToplevel.setFullscreen(null);
+        if (win.xdgToplevel) |top| top.setFullscreen(null);
     } else {
-        win.xdgToplevel.unsetFullscreen();
+        if (win.xdgToplevel) |top| top.unsetFullscreen();
     }
 }
 pub fn setMinimize(win: *WlWindow, minimize: bool) void {
     if (minimize) {
-        win.xdgToplevel.setMinimized();
+        if (win.xdgToplevel) |top| top.setMinimized();
     }
 }
 pub fn setMaximize(win: *WlWindow, maximize: bool) void {
     if (maximize) {
-        win.xdgToplevel.setMaximized();
+        if (win.xdgToplevel) |top| top.setMaximized();
     } else {
-        win.xdgToplevel.unsetMaximized();
+        if (win.xdgToplevel) |top| top.unsetMaximized();
     }
 }
 pub fn startMoveToPointer(win: *WlWindow) void {
@@ -241,10 +382,10 @@ pub fn stopResizeToPointer(win: *WlWindow, edge: rad.Edge) void {
     _ = edge;
 }
 pub fn setMinimumSize(win: *WlWindow, size: @Vector(2, u32)) void {
-    win.xdgToplevel.setMinSize(@intCast(size[0]), @intCast(size[1]));
+    if (win.xdgToplevel) |top| top.setMinSize(@intCast(size[0]), @intCast(size[1]));
 }
 pub fn setMaximumSize(win: *WlWindow, size: @Vector(2, u32)) void {
-    win.xdgToplevel.setMaxSize(@intCast(size[0]), @intCast(size[1]));
+    if (win.xdgToplevel) |top| top.setMaxSize(@intCast(size[0]), @intCast(size[1]));
 }
 
 const VTable: Backend.Window.VTable = .{
