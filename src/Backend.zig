@@ -189,6 +189,28 @@ pub const Backend = union(enum) {
                 },
             }
         }
+        pub fn requestFrame(backend: *Window) !void {
+            switch (backend.*) {
+                .custom => |*b| {
+                    try b.requestFrame();
+                },
+            }
+        }
+        pub fn damageRegion(backend: *Window, rect: @Vector(4, u32)) void {
+            switch (backend.*) {
+                .custom => |*b| {
+                    try b.damageRegion(rect);
+                },
+            }
+        }
+
+        pub fn present(backend: *Window) void {
+            switch (backend.*) {
+                .custom => |*b| {
+                    try b.present();
+                },
+            }
+        }
     };
 
     pub const Panel = union(enum) {

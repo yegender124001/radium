@@ -22,13 +22,6 @@ const rad = @import("../root.zig");
 ptr: *anyopaque,
 vtable: *const VTable,
 
-const Edge = struct {
-    top: bool = false,
-    left: bool = false,
-    right: bool = false,
-    bottom: bool = false,
-};
-
 pub const VTable = struct {
     deinit: *const fn (*anyopaque, std.mem.Allocator) void,
 
@@ -51,20 +44,32 @@ pub const VTable = struct {
     setMaximize: *const fn (*anyopaque, bool) void,
     startMoveToPointer: *const fn (*anyopaque) void,
     stopMoveToPointer: *const fn (*anyopaque) void,
-    startResizeToPointer: *const fn (*anyopaque, Edge) void,
-    stopResizeToPointer: *const fn (*anyopaque, Edge) void,
+    startResizeToPointer: *const fn (*anyopaque, rad.Edge) void,
+    stopResizeToPointer: *const fn (*anyopaque, rad.Edge) void,
     setMinimumSize: *const fn (*anyopaque, @Vector(2, u32)) void,
     setMaximumSize: *const fn (*anyopaque, @Vector(2, u32)) void,
 
     // FOR RENDER
     frameSignal: *const fn (*anyopaque) *rad.Signal(&.{}),
-    // requestFrame: *const fn (*anyopaque) void,
-    // beginFrame: *const fn (*anyopaque) ?*rad.Skia.Canvas,
-    // present: *const fn (*anyopaque, damage: @Vector(4, i32)) void,
+    requestFrame: *const fn (*anyopaque) anyerror!void,
+    damageRegion: *const fn (*anyopaque, @Vector(4, u32)) void,
+    present: *const fn (*anyopaque) void,
 };
+
+pub fn damageRegion(window: *Window, rect: @Vector(4, u32)) void {
+    window.vtable.damageRegion(window.ptr, rect);
+}
+
+pub fn present(window: *Window) void {
+    window.vtable.present(window.ptr);
+}
 
 pub fn closeWindow(window: *Window) void {
     window.vtable.closeWindow(window.ptr);
+}
+
+pub fn requestFrame(window: *Window) !void {
+    try window.vtable.requestFrame(window.ptr);
 }
 
 pub fn frameSignal(window: *Window) *rad.Signal(&.{}) {
@@ -103,11 +108,11 @@ pub fn stopMoveToPointer(window: *Window) void {
     window.vtable.stopMoveToPointer(window.ptr);
 }
 
-pub fn startResizeToPointer(window: *Window, edge: Edge) void {
+pub fn startResizeToPointer(window: *Window, edge: rad.Edge) void {
     window.vtable.startResizeToPointer(window.ptr, edge);
 }
 
-pub fn stopResizeToPointer(window: *Window, edge: Edge) void {
+pub fn stopResizeToPointer(window: *Window, edge: rad.Edge) void {
     window.vtable.stopResizeToPointer(window.ptr, edge);
 }
 
@@ -186,12 +191,17 @@ fn noSetMinimize(_: *anyopaque, _: bool) void {}
 fn noSetMaximize(_: *anyopaque, _: bool) void {}
 fn noStartMoveToPointer(_: *anyopaque) void {}
 fn noStopMoveToPointer(_: *anyopaque) void {}
-fn noStartResizeToPointer(_: *anyopaque, _: Edge) void {}
-fn noStopResizeToPointer(_: *anyopaque, _: Edge) void {}
+fn noStartResizeToPointer(_: *anyopaque, _: rad.Edge) void {}
+fn noStopResizeToPointer(_: *anyopaque, _: rad.Edge) void {}
 fn noSetMinimumSize(_: *anyopaque, _: @Vector(2, u32)) void {}
 fn noSetMaximumSize(_: *anyopaque, _: @Vector(2, u32)) void {}
-
+fn noRequestFrame(_: *anyopaque) !void {}
+fn noPresent(_: *anyopaque) void {}
+fn noDamageRegion(_: *anyopaque, _: @Vector(4, u32)) void {}
 const dummyTable: VTable = .{
+    .requestFrame = noRequestFrame,
+    .damageRegion = noDamageRegion,
+    .present = noPresent,
     .frameSignal = noFrameSignal,
     .deinit = noDeinit,
     .closeSignal = noCloseSignal,

@@ -18,7 +18,7 @@
 const std = @import("std");
 
 pub const Application = @import("Application.zig");
-pub const Skia = @import("skia");
+pub const Skia = @import("skia").c;
 pub const Window = @import("Window.zig");
 pub const Panel = @import("Panel.zig");
 pub const Backend = @import("Backend.zig").Backend;
@@ -31,6 +31,13 @@ pub const Color = struct {
 
     pub const White: Color = .{ .r = 255, .g = 255, .b = 255, .a = 255 };
     pub const Black: Color = .{ .r = 0, .g = 0, .b = 0, .a = 255 };
+};
+
+pub const Edge = struct {
+    top: bool = false,
+    left: bool = false,
+    right: bool = false,
+    bottom: bool = false,
 };
 
 pub fn Signal(comptime ArgsTypes: []const type) type {

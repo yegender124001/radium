@@ -19,14 +19,99 @@ const std = @import("std");
 const Backend = @import("../Backend.zig");
 const rad = @import("../../root.zig");
 const WlBackend = @This();
+const wlClient = @import("zig-wayland").client;
+const wl = wlClient.wl;
+const xdg = wlClient.xdg;
+
+pub const Global = struct {
+    interface: []const u8,
+    name: u32,
+    version: u32,
+};
+
+allocator: std.mem.Allocator,
+display: *wl.Display,
+registry: *wl.Registry,
+xdgWmBase: *xdg.WmBase,
+compositor: *wl.Compositor,
+shm: *wl.Shm,
+availableGlobals: std.ArrayList(Global),
+// seat: *wl.Seat,
+
+fn xdgWmBaseListener(base: *xdg.WmBase, event: xdg.WmBase.Event, _: *WlBackend) void {
+    switch (event) {
+        .ping => |e| base.pong(e.serial),
+    }
+}
+
+fn registryListener(_: *wl.Registry, event: wl.Registry.Event, backend: *WlBackend) void {
+    switch (event) {
+        .global => |e| {
+            backend.availableGlobals.append(backend.allocator, .{
+                .version = e.version,
+                .name = e.name,
+                .interface = std.mem.span(e.interface),
+            }) catch return;
+        },
+        .global_remove => {},
+    }
+}
 
 pub fn deinit(backend: *WlBackend, allocator: std.mem.Allocator) void {
+    backend.xdgWmBase.destroy();
+    backend.shm.destroy();
+    backend.registry.destroy();
+    backend.display.disconnect();
+    backend.availableGlobals.deinit(allocator);
     allocator.destroy(backend);
 }
 
 pub fn dispatchEvent(backend: *WlBackend) rad.Backend.Error!rad.Backend.Event {
-    _ = backend;
-    return .Success;
+    switch (backend.display.dispatch()) {
+        .SUCCESS => return .Success,
+        else => return rad.Backend.Error.Crashed,
+    }
+}
+
+pub fn initBackend(allocator: std.mem.Allocator) !Backend {
+    const backend = try allocator.create(WlBackend);
+
+    const display = try wl.Display.connect(null);
+    const registry = try display.getRegistry();
+
+    backend.* = .{
+        .allocator = allocator,
+        .availableGlobals = .empty,
+        .compositor = undefined,
+        .display = display,
+        .registry = registry,
+        .shm = undefined,
+        .xdgWmBase = undefined,
+    };
+
+    registry.setListener(*WlBackend, registryListener, backend);
+    switch (display.roundtrip()) {
+        .SUCCESS => {},
+        else => {
+            return error.SmthngElse;
+        },
+    }
+
+    for (backend.availableGlobals.items) |*global| {
+        if (std.mem.order(u8, global.interface, std.mem.span(wl.Compositor.interface.name)) == .eq) {
+            backend.compositor = try registry.bind(global.name, wl.Compositor, global.version);
+        } else if (std.mem.order(u8, global.interface, std.mem.span(wl.Shm.interface.name)) == .eq) {
+            backend.shm = try registry.bind(global.name, wl.Shm, global.version);
+        } else if (std.mem.order(u8, global.interface, std.mem.span(xdg.WmBase.interface.name)) == .eq) {
+            backend.xdgWmBase = try registry.bind(global.name, xdg.WmBase, global.version);
+            backend.xdgWmBase.setListener(*WlBackend, xdgWmBaseListener, backend);
+        }
+    }
+
+    return .{
+        .ptr = @ptrCast(backend),
+        .vtable = &VTable,
+    };
 }
 
 // -------------------- AS A CUSTOM BACKEND --------------------------
@@ -34,7 +119,7 @@ const VTable: Backend.VTable = .{
     .deinit = noDeinit,
     .dispatchEvents = noDispatchEvent,
     .newPanel = undefined,
-    .newWindow = undefined,
+    .newWindow = noNewWindow,
 };
 
 fn noDispatchEvent(ptr: *anyopaque) rad.Backend.Error!rad.Backend.Event {
@@ -50,12 +135,4 @@ fn noNewWindow(ptr: *anyopaque, options: rad.Window.Options, allocator: std.mem.
 fn noDeinit(ptr: *anyopaque, allocator: std.mem.Allocator) void {
     const backend: *WlBackend = @ptrCast(@alignCast(ptr));
     backend.deinit(allocator);
-}
-
-pub fn initBackend(allocator: std.mem.Allocator) !Backend {
-    const backend = try allocator.create(WlBackend);
-    return .{
-        .ptr = @ptrCast(backend),
-        .vtable = &VTable,
-    };
 }
