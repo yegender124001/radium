@@ -50,7 +50,7 @@ pub const VTable = struct {
     setMaximumSize: *const fn (*anyopaque, @Vector(2, u32)) void,
 
     // FOR RENDER
-    frameSignal: *const fn (*anyopaque) *rad.Signal(&.{}),
+    frameSignal: *const fn (*anyopaque) *rad.Signal(&.{*rad.Skia.sk_surface_t}),
     requestFrame: *const fn (*anyopaque) anyerror!void,
     damageRegion: *const fn (*anyopaque, @Vector(4, u32)) void,
     present: *const fn (*anyopaque) void,
@@ -72,7 +72,7 @@ pub fn requestFrame(window: *Window) !void {
     try window.vtable.requestFrame(window.ptr);
 }
 
-pub fn frameSignal(window: *Window) *rad.Signal(&.{}) {
+pub fn frameSignal(window: *Window) *rad.Signal(&.{*rad.Skia.sk_surface_t}) {
     return window.vtable.frameSignal(window.ptr);
 }
 
@@ -161,7 +161,7 @@ pub fn resize(window: *Window, size: @Vector(2, u32)) void {
 const dummyState = struct {
     currentSize: @Vector(2, u32) = .{ 0, 0 },
     closeSignal: rad.Signal(&.{}) = .{},
-    frameSignal: rad.Signal(&.{}) = .{},
+    frameSignal: rad.Signal(&.{*rad.Skia.sk_surface_t}) = .{},
     widthChangeSignal: rad.Signal(&.{u32}) = .{},
     heightChangeSignal: rad.Signal(&.{u32}) = .{},
     maximizeChangeSignal: rad.Signal(&.{bool}) = .{},
@@ -231,7 +231,7 @@ fn noWidthChangeSignal(ptr: *anyopaque) *rad.Signal(&.{u32}) {
     return &state.widthChangeSignal;
 }
 
-fn noFrameSignal(ptr: *anyopaque) *rad.Signal(&.{}) {
+fn noFrameSignal(ptr: *anyopaque) *rad.Signal(&.{*rad.Skia.sk_surface_t}) {
     const state: *dummyState = @ptrCast(@alignCast(ptr));
     return &state.frameSignal;
 }

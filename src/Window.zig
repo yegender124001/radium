@@ -70,6 +70,11 @@ fn minimizedChangeListener(win: *Window, value: bool) void {
 fn fullScreenChangeListener(win: *Window, value: bool) void {
     win.fullScreen.set(value);
 }
+fn frameListener(win: *Window, surface: *rad.Skia.sk_surface_t) void {
+    _ = surface;
+    win.backend.damageRegion(.{ 0, 0, win.width.value, win.height.value });
+    win.backend.present();
+}
 
 // Requests
 fn titleSetListener(win: *Window, value: []const u8) void {
@@ -132,6 +137,7 @@ pub fn new(app: *rad.Application, options: Options, allocator: std.mem.Allocator
     try self.backend.maximizedChangeSignal().addListener(self, maximizedChangeListener, allocator);
     try self.backend.minimizedChangeSignal().addListener(self, minimizedChangeListener, allocator);
     try self.backend.fullScreenChangeSignal().addListener(self, fullScreenChangeListener, allocator);
+    try self.backend.frameSignal().addListener(self, frameListener, allocator);
 
     try self.title.onChanged.addListener(self, titleSetListener, allocator);
     try self.appId.onChanged.addListener(self, appIdSetListener, allocator);

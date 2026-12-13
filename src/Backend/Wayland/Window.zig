@@ -27,7 +27,7 @@ const Backend = @import("../Backend.zig");
 backend: *WlBackend,
 closeSignal: rad.Signal(&.{}) = .{},
 widthChangeSignal: rad.Signal(&.{u32}) = .{},
-frameSignal: rad.Signal(&.{}) = .{},
+frameSignal: rad.Signal(&.{*rad.Skia.sk_surface_t}) = .{},
 heightChangeSignal: rad.Signal(&.{u32}) = .{},
 maximizeChangeSignal: rad.Signal(&.{bool}) = .{},
 minimizeChangeSignal: rad.Signal(&.{bool}) = .{},
@@ -66,7 +66,12 @@ fn frameListener(cb: *wl.Callback, event: wl.Callback.Event, window: *WlWindow) 
         .done => {
             cb.destroy();
             window.frameCb = null;
-            window.frameSignal.emit(.{});
+            window.currentBuffer = window.getReadyBuffer();
+            if (window.currentBuffer) |buff| {
+                window.wlSurface.?.attach(buff.buffer, 0, 0);
+                buff.released = false;
+                window.frameSignal.emit(.{buff.skiaSurface});
+            }
         },
     }
 }
@@ -102,45 +107,8 @@ fn xdgSurfaceListener(surf: *xdg.Surface, event: xdg.Surface.Event, window: *WlW
             if (window.currentBuffer) |buff| {
                 window.wlSurface.?.attach(buff.buffer, 0, 0);
                 buff.released = false;
-                window.frameSignal.emit(.{});
-                const canvas = buff.skiaSurface.sk_surface_get_canvas().?;
-
-                const paint = rad.Skia.sk_paint_new().?;
-                defer paint.delete();
-
-                paint.sk_paint_set_antialias(true);
-                paint.sk_paint_set_color(0xFF3366CC);
-
-                canvas.clear(0xffffffff);
-                // rect
-                var rect: rad.Skia.sk_rect_t = .{ .left = 0, .top = 0, .right = @floatFromInt(window.width), .bottom = 70 };
-                canvas.sk_canvas_draw_rect(&rect, paint);
-                rect.top = rect.bottom;
-                rect.bottom = @floatFromInt(window.height);
-                paint.sk_paint_set_color(0xFF33CC66);
-                canvas.sk_canvas_draw_rect(&rect, paint);
-
-                // text
-                const style = rad.Skia.sk_fontstyle_new(400, 5, rad.Skia.UPRIGHT_SK_FONT_STYLE_SLANT).?;
-                defer style.delete();
-
-                const fontMgr = rad.Skia.sk_fontmgr_create_default().?;
-                defer fontMgr.unref();
-
-                const typeface = rad.Skia.sk_fontmgr_match_family_style(fontMgr, "sans-serif", style).?;
-                defer typeface.unref();
-
-                const font = rad.Skia.sk_font_new_with_values(typeface, 16.0, 1.0, 0.0).?;
-                defer font.delete();
-                font.sk_font_set_edging(rad.Skia.SUBPIXEL_ANTIALIAS_SK_FONT_EDGING);
-
-                // per frame
-                const text = "Hello, Radium";
-                paint.sk_paint_set_color(0xFF000000);
-                canvas.sk_canvas_draw_simple_text(text, text.len, rad.Skia.UTF8_SK_TEXT_ENCODING, 20, 40, font, paint);
+                window.frameSignal.emit(.{buff.skiaSurface});
             }
-            window.damageRegion(.{ 0, 0, @intCast(window.width), @intCast(window.height) });
-            window.present();
         },
     }
 }
@@ -291,6 +259,7 @@ pub fn deinit(window: *WlWindow, allocator: std.mem.Allocator) void {
     window.maximizeChangeSignal.deinit(allocator);
     window.minimizeChangeSignal.deinit(allocator);
     window.widthChangeSignal.deinit(allocator);
+    window.frameSignal.deinit(allocator);
     allocator.destroy(window);
 }
 
@@ -314,7 +283,7 @@ pub fn getFullScreenChangeSignal(self: *WlWindow) *rad.Signal(&.{bool}) {
     return &self.fullScreenChangeSignal;
 }
 
-pub fn getFrameSignal(self: *WlWindow) *rad.Signal(&.{}) {
+pub fn getFrameSignal(self: *WlWindow) *rad.Signal(&.{*rad.Skia.sk_surface_t}) {
     return &self.frameSignal;
 }
 
@@ -421,7 +390,7 @@ const VTable: Backend.Window.VTable = .{
     .present = noPresent,
 };
 
-fn noFrameSignal(ptr: *anyopaque) *rad.Signal(&.{}) {
+fn noFrameSignal(ptr: *anyopaque) *rad.Signal(&.{*rad.Skia.sk_surface_t}) {
     const win: *WlWindow = @ptrCast(@alignCast(ptr));
     return win.getFrameSignal();
 }

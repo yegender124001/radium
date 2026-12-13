@@ -30,6 +30,13 @@ pub const Backend = union(enum) {
             }
         }
 
+        pub fn frameSignal(backend: *Window) *rad.Signal(&.{*rad.Skia.sk_surface_t}) {
+            switch (backend.*) {
+                .custom => |*b| {
+                    return b.frameSignal();
+                },
+            }
+        }
         pub fn closeSignal(backend: *Window) *rad.Signal(&.{}) {
             switch (backend.*) {
                 .custom => |*b| {
@@ -199,7 +206,7 @@ pub const Backend = union(enum) {
         pub fn damageRegion(backend: *Window, rect: @Vector(4, u32)) void {
             switch (backend.*) {
                 .custom => |*b| {
-                    try b.damageRegion(rect);
+                    b.damageRegion(rect);
                 },
             }
         }
@@ -207,7 +214,7 @@ pub const Backend = union(enum) {
         pub fn present(backend: *Window) void {
             switch (backend.*) {
                 .custom => |*b| {
-                    try b.present();
+                    b.present();
                 },
             }
         }
