@@ -52,8 +52,8 @@ pub fn build(b: *std.Build) void {
     scanner.addSystemProtocol("staging/fractional-scale/fractional-scale-v1.xml");
     scanner.addSystemProtocol("staging/ext-background-effect/ext-background-effect-v1.xml");
     scanner.addSystemProtocol("unstable/xdg-decoration/xdg-decoration-unstable-v1.xml");
-    scanner.addCustomProtocol(b.path("external/protocols/plasma-wayland-protocols/src/protocols/plasma-shell.xml"));
-    scanner.addCustomProtocol(b.path("external/protocols/wlr-protocols/unstable/wlr-layer-shell-unstable-v1.xml"));
+    scanner.addCustomProtocol(b.path("external/protocols/plasma-protocols/plasma-shell.xml"));
+    scanner.addCustomProtocol(b.path("external/protocols/wlroots-protocols/wlr-layer-shell-unstable-v1.xml"));
 
     scanner.generate("wl_compositor", 6);
     scanner.generate("wl_seat", 4);
