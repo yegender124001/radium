@@ -159,12 +159,12 @@ fn setupShmPool(window: *WlWindow) !void {
 fn resizeShmPool(window: *WlWindow) !void {
     const newSize: usize = @intCast(window.width * window.height * 4 * 2);
     if (newSize > window.maxPoolSize) {
+        _ = std.os.linux.munmap(window.ptr, window.maxPoolSize);
         _ = std.os.linux.ftruncate(@intCast(window.fd), @intCast(newSize));
         window.shmPool.resize(@intCast(newSize));
         window.maxPoolSize = @intCast(newSize);
+        window.ptr = @ptrFromInt(std.os.linux.mmap(null, @intCast(newSize), .{ .READ = true, .WRITE = true }, .{ .TYPE = .SHARED }, @intCast(window.fd), 0));
     }
-
-    window.ptr = @ptrFromInt(std.os.linux.mmap(null, @intCast(newSize), .{ .READ = true, .WRITE = true }, .{ .TYPE = .SHARED }, @intCast(window.fd), 0));
 
     window.destroyBuffers(window.allocator);
     try window.createBuffers(window.allocator);
@@ -289,6 +289,9 @@ pub fn getFrameSignal(self: *WlWindow) *rad.Signal(&.{*rad.Skia.sk_surface_t}) {
 
 // REQUESTS
 pub fn closeWindow(win: *WlWindow) void {
+    if (win.xdgSurface != null and win.xdgToplevel != null and win.wlSurface != null) {
+        _ = win.backend.totalWindows.fetchSub(1, .acq_rel);
+    }
     if (win.xdgToplevel) |top| {
         top.destroy();
     }
@@ -301,7 +304,6 @@ pub fn closeWindow(win: *WlWindow) void {
     win.xdgToplevel = null;
     win.xdgSurface = null;
     win.wlSurface = null;
-    _ = win.backend.totalWindows.fetchSub(1, .acq_rel);
 }
 pub fn setTitle(win: *WlWindow, title: []const u8) void {
     var buf: [256]u8 = undefined;
