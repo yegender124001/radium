@@ -30,7 +30,7 @@ pub const Backend = union(enum) {
             }
         }
 
-        pub fn frameSignal(backend: *Window) *rad.Signal(&.{*rad.Skia.sk_surface_t}) {
+        pub fn frameSignal(backend: *Window) *rad.Signal(&.{*rad.Skia.Surface}) {
             switch (backend.*) {
                 .custom => |*b| {
                     return b.frameSignal();

@@ -27,7 +27,7 @@ const Backend = @import("../Backend.zig");
 backend: *WlBackend,
 closeSignal: rad.Signal(&.{}) = .{},
 widthChangeSignal: rad.Signal(&.{u32}) = .{},
-frameSignal: rad.Signal(&.{*rad.Skia.sk_surface_t}) = .{},
+frameSignal: rad.Signal(&.{*rad.Skia.Surface}) = .{},
 heightChangeSignal: rad.Signal(&.{u32}) = .{},
 maximizeChangeSignal: rad.Signal(&.{bool}) = .{},
 minimizeChangeSignal: rad.Signal(&.{bool}) = .{},
@@ -58,7 +58,7 @@ pub const WlBuffer = struct {
     buffer: *wl.Buffer,
     released: bool,
     offset: u32,
-    skiaSurface: *rad.Skia.sk_surface_t,
+    skiaSurface: *rad.Skia.Surface,
 };
 
 fn frameListener(cb: *wl.Callback, event: wl.Callback.Event, window: *WlWindow) void {
@@ -180,15 +180,15 @@ fn createBuffers(window: *WlWindow, allocator: std.mem.Allocator) !void {
         const buffer = try window.shmPool.createBuffer(@intCast(offset), window.width, window.height, window.width * 4, .argb8888);
         const wlBuffer = try allocator.create(WlBuffer);
         buffer.setListener(*WlBuffer, bufferListener, wlBuffer);
-        const imageInfo: rad.Skia.sk_imageinfo_t = .{
+        const imageInfo: rad.Skia.ImageInfo = .{
             .width = window.width,
             .height = window.height,
-            .colorType = rad.Skia.BGRA_8888_SK_COLORTYPE,
-            .alphaType = rad.Skia.PREMUL_SK_ALPHATYPE,
+            .colorType = rad.Skia.c.BGRA_8888_SK_COLORTYPE,
+            .alphaType = rad.Skia.c.PREMUL_SK_ALPHATYPE,
             .colorspace = null,
         };
 
-        const skiaSurface = rad.Skia.sk_surface_new_raster_direct(&imageInfo, window.ptr + offset, @intCast(window.width * 4), null, null, null).?;
+        const skiaSurface = try rad.Skia.Surface.newFromRasterDirect(&imageInfo, window.ptr + offset, @intCast(window.width * 4), ?*anyopaque, null, null, null);
 
         wlBuffer.* = .{
             .buffer = buffer,
@@ -203,7 +203,7 @@ fn createBuffers(window: *WlWindow, allocator: std.mem.Allocator) !void {
 fn destroyBuffers(window: *WlWindow, allocator: std.mem.Allocator) void {
     for (window.buffers.items) |buff| {
         buff.buffer.destroy();
-        buff.skiaSurface.unref();
+        buff.skiaSurface.deinit();
         allocator.destroy(buff);
     }
     window.buffers.deinit(allocator);
@@ -283,7 +283,7 @@ pub fn getFullScreenChangeSignal(self: *WlWindow) *rad.Signal(&.{bool}) {
     return &self.fullScreenChangeSignal;
 }
 
-pub fn getFrameSignal(self: *WlWindow) *rad.Signal(&.{*rad.Skia.sk_surface_t}) {
+pub fn getFrameSignal(self: *WlWindow) *rad.Signal(&.{*rad.Skia.Surface}) {
     return &self.frameSignal;
 }
 
@@ -392,7 +392,7 @@ const VTable: Backend.Window.VTable = .{
     .present = noPresent,
 };
 
-fn noFrameSignal(ptr: *anyopaque) *rad.Signal(&.{*rad.Skia.sk_surface_t}) {
+fn noFrameSignal(ptr: *anyopaque) *rad.Signal(&.{*rad.Skia.Surface}) {
     const win: *WlWindow = @ptrCast(@alignCast(ptr));
     return win.getFrameSignal();
 }

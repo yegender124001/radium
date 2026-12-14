@@ -70,7 +70,7 @@ fn minimizedChangeListener(win: *Window, value: bool) void {
 fn fullScreenChangeListener(win: *Window, value: bool) void {
     win.fullScreen.set(value);
 }
-fn frameListener(win: *Window, surface: *rad.Skia.sk_surface_t) void {
+fn frameListener(win: *Window, surface: *rad.Skia.Surface) void {
     _ = surface;
     win.backend.damageRegion(.{ 0, 0, win.width.value, win.height.value });
     win.backend.present();
