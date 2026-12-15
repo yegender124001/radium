@@ -31,11 +31,38 @@ pub const Surface = opaque {
     pub fn deinit(self: *@This()) void {
         c.sk_surface_unref(@ptrCast(self));
     }
+
+    pub fn getContext(self: *@This()) !*Canvas {
+        if (c.sk_surface_get_canvas(@ptrCast(self))) |canvas| {
+            return @ptrCast(canvas);
+        } else {
+            return error.NullPtr;
+        }
+    }
 };
 
-pub const Context = opaque {};
+pub const Canvas = opaque {
+    pub fn paint(self: *@This(), p: *Paint) void {
+        c.sk_canvas_draw_paint(@ptrCast(self), @ptrCast(p));
+    }
 
-pub const Paint = opaque {};
+    pub fn clear(self: *@This(), color: u32) void {
+        c.sk_canvas_clear(@ptrCast(self), color);
+    }
+};
+
+pub const Paint = opaque {
+    pub fn new() !*@This() {
+        if (c.sk_paint_new()) |paint| {
+            return @ptrCast(paint);
+        } else {
+            return error.NullPtr;
+        }
+    }
+    pub fn deinit(self: *@This()) void {
+        c.sk_paint_delete(@ptrCast(self));
+    }
+};
 
 pub const ImageInfo = c.sk_imageinfo_t;
 
