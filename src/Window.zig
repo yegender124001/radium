@@ -134,8 +134,8 @@ pub fn new(app: *rad.Application, options: Options, allocator: std.mem.Allocator
     try self.backend.closeSignal().addListener(self, closeSignalListener, allocator);
     try self.backend.widthChangeSignal().addListener(self, widthChangeListener, allocator);
     try self.backend.heightChangeSignal().addListener(self, heightChangeListener, allocator);
-    try self.backend.maximizedChangeSignal().addListener(self, maximizedChangeListener, allocator);
-    try self.backend.minimizedChangeSignal().addListener(self, minimizedChangeListener, allocator);
+    try self.backend.maximizeChangeSignal().addListener(self, maximizedChangeListener, allocator);
+    try self.backend.minimizeChangeSignal().addListener(self, minimizedChangeListener, allocator);
     try self.backend.fullScreenChangeSignal().addListener(self, fullScreenChangeListener, allocator);
     try self.backend.frameSignal().addListener(self, frameListener, allocator);
 

@@ -24,6 +24,15 @@ pub const Panel = @import("Panel.zig");
 ptr: *anyopaque,
 vtable: *const VTable,
 
+pub const Event = enum {
+    Success,
+    Shutdown,
+};
+
+pub const Error = error{
+    Crashed,
+};
+
 pub const VTable = struct {
     deinit: *const fn (*anyopaque, allocator: std.mem.Allocator) void,
     dispatchEvents: *const fn (*anyopaque) rad.Backend.Error!rad.Backend.Event,
