@@ -16,4 +16,4 @@ zig-out/
 err
 scratchpad/
 
-.helix/*
+.helix/
