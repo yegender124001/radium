@@ -18,11 +18,11 @@
 const std = @import("std");
 
 pub const Application = @import("Application.zig");
-pub const Skia = @import("skia").c;
+pub const Skia = @import("skia");
 pub const Window = @import("Window.zig");
 pub const Panel = @import("Panel.zig");
 pub const Backend = @import("Backend.zig").Backend;
-
+pub const Element = struct {};
 pub const Color = struct {
     r: u8 = 0,
     g: u8 = 0,
