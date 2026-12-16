@@ -53,15 +53,10 @@ pub const VTable = struct {
     frameSignal: *const fn (*anyopaque) *rad.Signal(&.{*rad.Skia.Surface}),
     requestFrame: *const fn (*anyopaque) anyerror!void,
     damageRegion: *const fn (*anyopaque, @Vector(4, u32)) void,
-    present: *const fn (*anyopaque) void,
 };
 
 pub fn damageRegion(window: *Window, rect: @Vector(4, u32)) void {
     window.vtable.damageRegion(window.ptr, rect);
-}
-
-pub fn present(window: *Window) void {
-    window.vtable.present(window.ptr);
 }
 
 pub fn closeWindow(window: *Window) void {
@@ -196,12 +191,10 @@ fn noStopResizeToPointer(_: *anyopaque, _: rad.Edge) void {}
 fn noSetMinimumSize(_: *anyopaque, _: @Vector(2, u32)) void {}
 fn noSetMaximumSize(_: *anyopaque, _: @Vector(2, u32)) void {}
 fn noRequestFrame(_: *anyopaque) !void {}
-fn noPresent(_: *anyopaque) void {}
 fn noDamageRegion(_: *anyopaque, _: @Vector(4, u32)) void {}
 const dummyTable: VTable = .{
     .requestFrame = noRequestFrame,
     .damageRegion = noDamageRegion,
-    .present = noPresent,
     .frameSignal = noFrameSignal,
     .deinit = noDeinit,
     .closeSignal = noCloseSignal,

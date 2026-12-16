@@ -73,7 +73,6 @@ fn fullScreenChangeListener(win: *Window, value: bool) void {
 fn frameListener(win: *Window, surface: *rad.Skia.Surface) void {
     _ = surface;
     win.backend.damageRegion(.{ 0, 0, win.width.value, win.height.value });
-    win.backend.present();
 }
 
 // Requests

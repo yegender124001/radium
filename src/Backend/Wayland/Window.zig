@@ -71,6 +71,7 @@ fn frameListener(cb: *wl.Callback, event: wl.Callback.Event, window: *WlWindow) 
                 window.wlSurface.?.attach(buff.buffer, 0, 0);
                 buff.released = false;
                 window.frameSignal.emit(.{buff.skiaSurface});
+                window.present();
             }
         },
     }
@@ -82,7 +83,7 @@ pub fn requestFrame(window: *WlWindow) !void {
     window.frameCb.?.setListener(*WlWindow, frameListener, window);
 }
 
-pub fn present(window: *WlWindow) void {
+fn present(window: *WlWindow) void {
     if (window.wlSurface) |srfc| srfc.commit();
 }
 
@@ -108,6 +109,7 @@ fn xdgSurfaceListener(surf: *xdg.Surface, event: xdg.Surface.Event, window: *WlW
                 window.wlSurface.?.attach(buff.buffer, 0, 0);
                 buff.released = false;
                 window.frameSignal.emit(.{buff.skiaSurface});
+                window.present();
             }
         },
     }
@@ -389,7 +391,6 @@ const VTable: Backend.Window.VTable = .{
     .setMaximumSize = noSetMaximumSize,
     .requestFrame = noRequestFrame,
     .damageRegion = noDamageRegion,
-    .present = noPresent,
 };
 
 fn noFrameSignal(ptr: *anyopaque) *rad.Signal(&.{*rad.Skia.Surface}) {
@@ -421,10 +422,6 @@ fn noGetMaximizeChangeSignal(ptr: *anyopaque) *rad.Signal(&.{bool}) {
 fn noGetMinimizeChangeSignal(ptr: *anyopaque) *rad.Signal(&.{bool}) {
     const win: *WlWindow = @ptrCast(@alignCast(ptr));
     return win.getMinimizeChangeSignal();
-}
-fn noPresent(ptr: *anyopaque) void {
-    const win: *WlWindow = @ptrCast(@alignCast(ptr));
-    win.present();
 }
 fn noDamageRegion(ptr: *anyopaque, rect: @Vector(4, u32)) void {
     const win: *WlWindow = @ptrCast(@alignCast(ptr));
