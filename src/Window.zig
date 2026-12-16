@@ -71,7 +71,34 @@ fn fullScreenChangeListener(win: *Window, value: bool) void {
     win.fullScreen.set(value);
 }
 fn frameListener(win: *Window, surface: *rad.Skia.Surface) void {
-    _ = surface;
+    const canvas = surface.getCanvas() catch return;
+
+    const paint = rad.Skia.Paint.new() catch return;
+    defer paint.deinit();
+
+    rad.Skia.c.sk_paint_set_style(@ptrCast(paint), rad.Skia.c.STROKE_SK_PAINT_STYLE);
+    rad.Skia.c.sk_paint_set_stroke_width(@ptrCast(paint), 2.0);
+
+    paint.setColor(0xffff0000);
+    canvas.clear(0x00ffffff);
+    canvas.drawLine(0, 0, @floatFromInt(win.width.value), @floatFromInt(win.height.value), paint);
+    canvas.drawLine(0, @floatFromInt(win.height.value), @floatFromInt(win.width.value), 0, paint);
+
+    paint.setColor(0xff00ff00);
+    canvas.drawLine(@floatFromInt(win.width.value / 2), 0, @floatFromInt(win.width.value / 2), @floatFromInt(win.height.value), paint);
+    canvas.drawLine(0, @floatFromInt(win.height.value / 2), @floatFromInt(win.width.value), @floatFromInt(win.height.value / 2), paint);
+
+    const height: f32 = @floatFromInt(win.height.value);
+    const width: f32 = @floatFromInt(win.width.value);
+    const borderWidth: f32 = 2.0;
+    var rect = rad.Skia.Rect{
+        .bottom = height - borderWidth,
+        .left = 0,
+        .right = width - borderWidth,
+        .top = 0,
+    };
+    rad.Skia.c.sk_paint_set_style(@as(*rad.Skia.c.sk_paint_t, @ptrCast(paint)), rad.Skia.c.STROKE_SK_PAINT_STYLE);
+    canvas.drawRect(&rect, paint);
     win.backend.damageRegion(.{ 0, 0, win.width.value, win.height.value });
 }
 
