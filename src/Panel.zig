@@ -19,8 +19,39 @@ const std = @import("std");
 const rad = @import("root.zig");
 const PanelImpl = @This();
 const ApplicationImpl = @import("Application.zig");
+const ElementImpl = @import("Controls/Element.zig");
 
 backend: rad.Backend.Panel,
+rootElement: *ElementImpl,
+width: rad.Property(u32) = .init(0),
+height: rad.Property(u32) = .init(0),
+
+fn frameListener(panel: *PanelImpl, surface: *rad.Skia.Surface) void {
+    panel.rootElement.sendEvent(.{ .onRedraw = .{ .surface = surface } }) catch return; // TODO: ERROR HANDLING
+    panel.backend.damageRegion(.{ 0, 0, panel.width.value, panel.height.value });
+}
+
+fn widthChangeListener(win: *PanelImpl, value: u32) void {
+    win.width.set(value);
+}
+fn heightChangeListener(win: *PanelImpl, value: u32) void {
+    win.height.set(value);
+}
+fn rootElementConfigure(win: *PanelImpl) !void {
+    try win.rootElement.sendEvent(.{ .onConfigure = .{
+        .height = win.height.value,
+        .width = win.width.value,
+    } });
+}
+
+fn widthSetListener(win: *PanelImpl, value: u32) void {
+    win.backend.resize(.{ value, win.height.value }) catch return;
+    win.rootElementConfigure() catch return; // TODO: ERROR HANDLING
+}
+fn heightSetListener(win: *PanelImpl, value: u32) void {
+    win.backend.resize(.{ win.width.value, value }) catch return;
+    win.rootElementConfigure() catch return; // TODO: ERROR HANDLING
+}
 
 pub const Panel = opaque {
     pub const KeyboardInteractivity = enum {
@@ -36,6 +67,13 @@ pub const Panel = opaque {
         left: bool = false,
     };
 
+    pub const Margins = struct {
+        top: i32 = 0,
+        bottom: i32 = 0,
+        left: i32 = 0,
+        right: i32 = 0,
+    };
+
     pub const Layer = enum(u32) {
         Background,
         Bottom,
@@ -45,10 +83,11 @@ pub const Panel = opaque {
 
     pub const Options = struct {
         width: u32 = 0,
+        rootElement: *ElementImpl.Element,
         height: u32 = 0,
         exclusiveZone: i32 = 0,
         exclusiveEdge: Anchor = .{},
-        margins: @Vector(4, i32) = @splat(0),
+        margins: Margins = .{},
         namespace: [*:0]const u8 = "unnamed",
         keyboardInteractivity: KeyboardInteractivity = .None,
         layer: Layer = .Background,
@@ -61,13 +100,23 @@ pub const Panel = opaque {
 
         panel.* = .{
             .backend = try a.backend.newPanel(options, allocator),
+            .rootElement = @ptrCast(@alignCast(options.rootElement)),
         };
+
+        try panel.backend.widthChangeSignal().addListener(panel, widthChangeListener, allocator);
+        try panel.backend.heightChangeSignal().addListener(panel, heightChangeListener, allocator);
+        try panel.backend.frameSignal().addListener(panel, frameListener, allocator);
+
+        try panel.width.onChanged.addListener(panel, widthSetListener, allocator);
+        try panel.height.onChanged.addListener(panel, heightSetListener, allocator);
         return @ptrCast(panel);
     }
 
     pub fn deinit(panel: *Panel, allocator: std.mem.Allocator) void {
         const p: *PanelImpl = @ptrCast(@alignCast(panel));
         p.backend.deinit(allocator);
+        p.width.deinit(allocator);
+        p.height.deinit(allocator);
         allocator.destroy(p);
     }
 };

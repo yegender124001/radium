@@ -6,24 +6,33 @@ pub fn main(init: std.process.Init) !void {
 
     defer app.deinit(init.gpa);
 
-    //     const mainView = try rad.Rectangle.new(init.gpa, .{});
-    //     defer mainView.deinit(init.gpa);
-    //
-    //     const window = try app.createWindow(.{
-    //         .rootElement = mainView,
-    //     }, init.gpa);
-    //     defer window.deinit(init.gpa);
+    const mainView = try rad.Rectangle.new(init.gpa, .{
+        .color = 0xff222222,
+    });
+    defer mainView.deinit(init.gpa);
+
+    const window = try app.createWindow(.{
+        .rootElement = mainView,
+    }, init.gpa);
+    defer window.deinit(init.gpa);
 
     const panelHeight = 60;
+    const margins = 10;
+    const panelWidth = 500;
     const panel = try app.createPanel(.{
-        .width = 400,
+        .width = panelWidth,
+        .rootElement = mainView,
         .height = panelHeight,
-        .anchor = .{ .bottom = true },
-        .exclusiveEdge = .{ .bottom = true },
-        .exclusiveZone = panelHeight,
         .keyboardInteractivity = .None,
         .layer = .Top,
-        .namespace = "radium-gallery",
+        .namespace = "radium-dock",
+        .anchor = .{ .bottom = true },
+        .exclusiveEdge = .{ .bottom = true },
+        .exclusiveZone = panelHeight + (margins),
+        .margins = .{
+            .bottom = margins,
+            .top = margins,
+        },
     }, init.gpa);
     defer panel.deinit(init.gpa);
 

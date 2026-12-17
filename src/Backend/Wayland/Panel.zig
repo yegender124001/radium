@@ -201,9 +201,9 @@ const VTable: Backend.Panel.VTable = .{
     .setMargins = @ptrCast(&setMargins),
 };
 
-fn setMargins(panel: *WlPanel, margins: @Vector(4, i32)) void {
+fn setMargins(panel: *WlPanel, margins: rad.Panel.Margins) void {
     if (panel.wlrSurface) |srfc| {
-        srfc.setMargin(margins[0], margins[1], margins[2], margins[3]);
+        srfc.setMargin(margins.top, margins.right, margins.bottom, margins.left);
     }
 }
 
