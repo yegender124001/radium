@@ -2,14 +2,15 @@ const std = @import("std");
 const Element = @import("Element.zig").Element;
 const RectangleImpl = @This();
 
+clearColor: u32 = 0xffffffff,
+
 pub const Rectangle = opaque {
     pub const new = RectangleImpl.new;
+    pub const Options = struct {
+        color: u32 = 0xffffffff,
+        child: ?*Element = null,
+    };
 };
-
-x: u32 = 50,
-y: u32 = 50,
-left: u32 = 10,
-
 fn listener(self: *RectangleImpl, event: Element.Event) !void {
     switch (event) {
         .onExit => |e| {
@@ -17,15 +18,17 @@ fn listener(self: *RectangleImpl, event: Element.Event) !void {
         },
         .onRedraw => |e| {
             const canvas = try e.surface.getCanvas();
-            canvas.clear(0xffffffff);
+            canvas.clear(self.clearColor);
         },
         else => {},
     }
 }
 
-fn new(allocator: std.mem.Allocator) !*Element {
+fn new(allocator: std.mem.Allocator, options: Rectangle.Options) !*Element {
     const rect = try allocator.create(RectangleImpl);
-    rect.* = .{};
+    rect.* = .{
+        .clearColor = options.color,
+    };
     return try Element.new(*RectangleImpl, allocator, listener, rect);
 }
 

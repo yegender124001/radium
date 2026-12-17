@@ -52,7 +52,7 @@ fn init(options: Application.Options, allocator: std.mem.Allocator) !*Applicatio
         };
     } else {
         app.* = .{
-            .backend = try .dummy(allocator),
+            .backend = try .wayland(allocator),
         };
     }
 
