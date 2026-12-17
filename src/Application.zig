@@ -17,27 +17,49 @@
 
 const std = @import("std");
 const rad = @import("root.zig");
-const Application = @This();
+const ApplicationImpl = @This();
 
-pub const Options = struct {
-    backend: ?rad.Backend = null,
+pub const Application = opaque {
+    pub const Options = struct {
+        backend: ?rad.Backend = null,
+    };
+
+    pub fn init(options: rad.Application.Options, allocator: std.mem.Allocator) !*Application {
+        return @ptrCast(try ApplicationImpl.init(options, allocator));
+    }
+    pub fn run(app: *Application) !void {
+        try @as(*ApplicationImpl, @ptrCast(@alignCast(app))).run();
+    }
+    pub fn deinit(app: *Application, allocator: std.mem.Allocator) void {
+        @as(*ApplicationImpl, @ptrCast(@alignCast(app))).deinit(allocator);
+    }
+    pub fn createWindow(app: *Application, options: rad.Window.Options, allocator: std.mem.Allocator) !*rad.Window {
+        return try rad.Window.new(app, options, allocator);
+    }
+    pub fn createPanel(app: *ApplicationImpl, options: rad.Panel.Options, allocator: std.mem.Allocator) !*rad.Panel {
+        return try rad.Panel.new(app, options, allocator);
+    }
 };
 
 backend: rad.Backend,
 
-pub fn init(options: Options, allocator: std.mem.Allocator) !Application {
+fn init(options: Application.Options, allocator: std.mem.Allocator) !*ApplicationImpl {
+    const app = try allocator.create(ApplicationImpl);
+
     if (options.backend) |backend| {
-        return .{
+        app.* = .{
             .backend = backend,
         };
     } else {
-        return .{
+        app.* = .{
             .backend = try .dummy(allocator),
         };
     }
+
+    return app;
 }
 
-pub fn run(app: *Application) anyerror!void {
+fn run(app: *ApplicationImpl) anyerror!void {
     while (true) {
         const event = app.backend.dispatchEvents() catch |err| switch (err) {
             else => return err,
@@ -51,14 +73,7 @@ pub fn run(app: *Application) anyerror!void {
     }
 }
 
-pub fn deinit(app: *Application, allocator: std.mem.Allocator) void {
+fn deinit(app: *ApplicationImpl, allocator: std.mem.Allocator) void {
     app.backend.deinit(allocator);
-}
-
-pub fn createWindow(app: *Application, options: rad.Window.Options, allocator: std.mem.Allocator) !*rad.Window {
-    return try rad.Window.new(app, options, allocator);
-}
-
-pub fn createPanel(app: *Application, options: rad.Panel.Options, allocator: std.mem.Allocator) !*rad.Panel {
-    return try rad.Panel.new(app, options, allocator);
+    allocator.destroy(app);
 }

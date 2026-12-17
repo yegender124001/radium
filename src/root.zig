@@ -17,12 +17,15 @@
 
 const std = @import("std");
 
-pub const Application = @import("Application.zig");
+pub const Application = @import("Application.zig").Application;
 pub const Skia = @import("skia");
-pub const Window = @import("Window.zig");
+pub const Window = @import("Window.zig").Window;
 pub const Panel = @import("Panel.zig");
 pub const Backend = @import("Backend/Backend.zig");
-pub const Element = struct {};
+
+pub const Element = @import("Controls/Element.zig").Element;
+pub const Rectangle = @import("Controls/Rectangle.zig").Rectangle;
+
 pub const Color = struct {
     r: u8 = 0,
     g: u8 = 0,

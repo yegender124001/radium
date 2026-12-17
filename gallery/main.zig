@@ -1,18 +1,19 @@
 const rad = @import("radium");
 const std = @import("std");
 
-pub const std_options: std.Options = .{
-    .enable_segfault_handler = true,
-};
-
 pub fn main(init: std.process.Init) !void {
-    var app = try rad.Application.init(.{
+    const app = try rad.Application.init(.{
         .backend = try .wayland(init.gpa),
     }, init.gpa);
 
     defer app.deinit(init.gpa);
 
-    var window = try app.createWindow(.{}, init.gpa);
+    const mainView = try rad.Rectangle.new(init.gpa);
+    defer mainView.deinit(init.gpa);
+
+    const window = try app.createWindow(.{
+        .rootElement = mainView,
+    }, init.gpa);
     defer window.deinit(init.gpa);
 
     try app.run();
