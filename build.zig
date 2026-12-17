@@ -79,8 +79,23 @@ pub fn build(b: *std.Build) void {
         },
     });
 
+    const rad_obj = b.addObject(.{
+        .name = "radium",
+        .root_module = radium_module,
+        .use_lld = llvm,
+        .use_llvm = llvm,
+    });
+
     radium_module.linkSystemLibrary("wayland-client", .{});
 
+    const radium_install_docs = b.addInstallDirectory(.{
+        .source_dir = rad_obj.getEmittedDocs(),
+        .install_dir = .prefix,
+        .install_subdir = "docs",
+    });
+
+    const docs = b.step("docs", "Generate module docs");
+    docs.dependOn(&radium_install_docs.step);
     const tests = b.addTest(.{
         .root_module = radium_module,
     });
@@ -102,7 +117,6 @@ pub fn build(b: *std.Build) void {
         }),
     });
     b.installArtifact(gallery);
-
     const run_gallery = b.addRunArtifact(gallery);
     run_gallery.addPassthruArgs();
     run_gallery.step.dependOn(b.getInstallStep());

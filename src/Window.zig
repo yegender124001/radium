@@ -21,26 +21,74 @@ const ApplicationImpl = @import("Application.zig");
 const WindowImpl = @This();
 const ElementImpl = @import("Controls/Element.zig");
 
+/// ## Window
+/// Window is a desktop surface/window and can be used to display the applications. If you want to create something like taskbar
+/// etc refer to `rad.Panel`.
+///
+/// Example:
+/// ```zig
+/// const rect = try rad.Rectangle.new(allocator, .{});
+/// defer rect.deinit(allocator);
+///
+/// // app is a type of `rad.Application`
+/// const window = try app.createWindow(.{.rootElement = mainView}, allocator);
+/// defer window.deinit(allocator);
 pub const Window = opaque {
+    // ## Window Options
+    // Used to setup the initial state of the window
     pub const Options = struct {
+        // Set the title of the window
         title: []const u8 = "Radium App",
+
+        // Set the application id of the window. application id
+        // can be used by the compositor to define what this window
+        // belongs to and also might be used to display icon for the
+        // window
         appId: []const u8 = "org.radium.app",
+
+        // Width of the window
         width: u32 = 600,
+
+        // Height of the window
         height: u32 = 400,
+
+        // Should a window maximized at startup
         maximize: bool = false,
+
+        // Root Element of the window
         rootElement: *ElementImpl.Element,
+
+        // Allow window to be maximized or not
         allowMaximize: bool = true,
+
+        // Minimize the window
         minimize: bool = false,
+
+        // Allow window to be minimized or not
         allowMinimize: bool = true,
+
+        // Minimum Width
         minimumWidth: u32 = 0,
+
+        // Minimum Height
         minimumHeight: u32 = 0,
+
+        // Maximum Width
         maximumWidth: u32 = 0,
+
+        // Maximum Height
         maximumHeight: u32 = 0,
+
+        // Fullscreen window
         fullScreen: bool = false,
     };
+
+    // Usage: Create new window. Use rad.Application.createWindow.
     pub fn new(app: *rad.Application, options: rad.Window.Options, allocator: std.mem.Allocator) !*Window {
         return @ptrCast(try WindowImpl.new(app, options, allocator));
     }
+
+    // Usage: Deinitialize the window
     pub fn deinit(window: *Window, allocator: std.mem.Allocator) void {
         const win: *WindowImpl = @ptrCast(@alignCast(window));
         win.deinit(allocator);
