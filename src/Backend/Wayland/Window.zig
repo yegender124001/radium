@@ -20,6 +20,7 @@ const WlWindow = @This();
 const wlClient = @import("zig-wayland").client;
 const wl = wlClient.wl;
 const xdg = wlClient.xdg;
+const zxdg = wlClient.zxdg;
 const WlBackend = @import("Backend.zig");
 const rad = @import("../../root.zig");
 const Backend = @import("../Backend.zig");
@@ -33,9 +34,10 @@ maximizeChangeSignal: rad.Signal(&.{bool}) = .{},
 minimizeChangeSignal: rad.Signal(&.{bool}) = .{},
 fullScreenChangeSignal: rad.Signal(&.{bool}) = .{},
 frameCb: ?*wl.Callback = null,
-wlSurface: ?*wl.Surface,
-xdgSurface: ?*xdg.Surface,
-xdgToplevel: ?*xdg.Toplevel,
+wlSurface: ?*wl.Surface = null,
+xdgSurface: ?*xdg.Surface = null,
+xdgToplevel: ?*xdg.Toplevel = null,
+xdgDecoration: ?*zxdg.ToplevelDecorationV1 = null,
 width: i32 = 0,
 height: i32 = 0,
 allocator: std.mem.Allocator,
@@ -112,6 +114,12 @@ fn xdgSurfaceListener(surf: *xdg.Surface, event: xdg.Surface.Event, window: *WlW
                 window.present();
             }
         },
+    }
+}
+
+fn xdgDecorationListener(_: *zxdg.ToplevelDecorationV1, event: zxdg.ToplevelDecorationV1.Event, _: *WlWindow) void {
+    switch (event) {
+        .configure => {},
     }
 }
 
@@ -225,6 +233,11 @@ pub fn noNewWindow(backend: *WlBackend, options: rad.Window.Options, allocator: 
         .height = @intCast(options.height),
         .shmPool = undefined,
     };
+
+    if (backend.decorationManager) |decor| {
+        win.xdgDecoration = try decor.getToplevelDecoration(win.xdgToplevel.?);
+    }
+
     win.wlSurface.?.setListener(*WlWindow, surfaceListener, win);
     win.xdgSurface.?.setListener(*WlWindow, xdgSurfaceListener, win);
     win.xdgToplevel.?.setListener(*WlWindow, xdgToplevelListener, win);
@@ -235,6 +248,7 @@ pub fn noNewWindow(backend: *WlBackend, options: rad.Window.Options, allocator: 
     win.setMinimumSize(.{ options.minimumWidth, options.minimumHeight });
     win.setFullScreen(options.fullScreen);
     win.setMaximize(options.maximize);
+    win.setServerSideDecoration(options.serverSideDecoration);
     win.setMinimize(options.minimize);
     win.wlSurface.?.commit();
 
@@ -294,18 +308,22 @@ pub fn closeWindow(win: *WlWindow) void {
     if (win.xdgSurface != null and win.xdgToplevel != null and win.wlSurface != null) {
         _ = win.backend.totalWindows.fetchSub(1, .acq_rel);
     }
+    if (win.xdgDecoration) |decor| {
+        decor.destroy();
+        win.xdgDecoration = null;
+    }
     if (win.xdgToplevel) |top| {
         top.destroy();
+        win.xdgToplevel = null;
     }
     if (win.xdgSurface) |srfc| {
         srfc.destroy();
+        win.xdgSurface = null;
     }
     if (win.wlSurface) |srfc| {
         srfc.destroy();
+        win.wlSurface = null;
     }
-    win.xdgToplevel = null;
-    win.xdgSurface = null;
-    win.wlSurface = null;
 }
 pub fn setTitle(win: *WlWindow, title: []const u8) void {
     var buf: [256]u8 = undefined;
@@ -316,6 +334,11 @@ pub fn setAppId(win: *WlWindow, app_id: []const u8) void {
     var buf: [256]u8 = undefined;
     const slice = std.mem.printSentinel(&buf, "{s}", .{app_id}, 0) catch return;
     if (win.xdgToplevel) |top| top.setAppId(slice);
+}
+pub fn setServerSideDecoration(win: *WlWindow, show: bool) void {
+    if (win.xdgDecoration) |decor| {
+        decor.setMode(if (show) .server_side else .client_side);
+    }
 }
 pub fn showWindowMenu(win: *WlWindow, x: i32, y: i32) void {
     _ = win;

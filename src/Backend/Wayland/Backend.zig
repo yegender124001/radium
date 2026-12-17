@@ -22,6 +22,7 @@ const WlBackend = @This();
 const wlClient = @import("zig-wayland").client;
 const wl = wlClient.wl;
 const xdg = wlClient.xdg;
+const zxdg = wlClient.zxdg;
 
 pub const Global = struct {
     interface: []const u8,
@@ -36,6 +37,7 @@ totalWindows: std.atomic.Value(u32) = .init(0),
 xdgWmBase: *xdg.WmBase,
 compositor: *wl.Compositor,
 shm: *wl.Shm,
+decorationManager: ?*zxdg.DecorationManagerV1 = null,
 availableGlobals: std.ArrayList(Global),
 // seat: *wl.Seat,
 
@@ -59,6 +61,10 @@ fn registryListener(_: *wl.Registry, event: wl.Registry.Event, backend: *WlBacke
 }
 
 pub fn deinit(backend: *WlBackend, allocator: std.mem.Allocator) void {
+    if (backend.decorationManager) |decor| {
+        decor.destroy();
+        backend.decorationManager = null;
+    }
     backend.xdgWmBase.destroy();
     backend.shm.destroy();
     backend.registry.destroy();
@@ -106,6 +112,8 @@ pub fn initBackend(allocator: std.mem.Allocator) !Backend {
         } else if (std.mem.order(u8, global.interface, std.mem.span(xdg.WmBase.interface.name)) == .eq) {
             backend.xdgWmBase = try registry.bind(global.name, xdg.WmBase, global.version);
             backend.xdgWmBase.setListener(*WlBackend, xdgWmBaseListener, backend);
+        } else if (std.mem.order(u8, global.interface, std.mem.span(zxdg.DecorationManagerV1.interface.name)) == .eq) {
+            backend.decorationManager = try registry.bind(global.name, zxdg.DecorationManagerV1, global.version);
         }
     }
 

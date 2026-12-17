@@ -81,6 +81,9 @@ pub const Window = opaque {
 
         // Fullscreen window
         fullScreen: bool = false,
+
+        // Server side Window Decoration
+        serverSideDecoration: bool = true,
     };
 
     // Usage: Create new window. Use rad.Application.createWindow.
