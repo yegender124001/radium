@@ -22,6 +22,7 @@ const WlBackend = @This();
 const wlClient = @import("zig-wayland").client;
 const wl = wlClient.wl;
 const xdg = wlClient.xdg;
+const zwlr = wlClient.zwlr;
 const zxdg = wlClient.zxdg;
 
 pub const Global = struct {
@@ -38,6 +39,7 @@ xdgWmBase: *xdg.WmBase,
 compositor: *wl.Compositor,
 shm: *wl.Shm,
 decorationManager: ?*zxdg.DecorationManagerV1 = null,
+layerShell: ?*zwlr.LayerShellV1 = null,
 availableGlobals: std.ArrayList(Global),
 // seat: *wl.Seat,
 
@@ -64,6 +66,10 @@ pub fn deinit(backend: *WlBackend, allocator: std.mem.Allocator) void {
     if (backend.decorationManager) |decor| {
         decor.destroy();
         backend.decorationManager = null;
+    }
+    if (backend.layerShell) |layerShell| {
+        layerShell.destroy();
+        backend.layerShell = null;
     }
     backend.xdgWmBase.destroy();
     backend.shm.destroy();
@@ -114,6 +120,8 @@ pub fn initBackend(allocator: std.mem.Allocator) !Backend {
             backend.xdgWmBase.setListener(*WlBackend, xdgWmBaseListener, backend);
         } else if (std.mem.order(u8, global.interface, std.mem.span(zxdg.DecorationManagerV1.interface.name)) == .eq) {
             backend.decorationManager = try registry.bind(global.name, zxdg.DecorationManagerV1, global.version);
+        } else if (std.mem.order(u8, global.interface, std.mem.span(zwlr.LayerShellV1.interface.name)) == .eq) {
+            backend.layerShell = try registry.bind(global.name, zwlr.LayerShellV1, global.version);
         }
     }
 
@@ -125,9 +133,9 @@ pub fn initBackend(allocator: std.mem.Allocator) !Backend {
 
 // -------------------- AS A CUSTOM BACKEND --------------------------
 const VTable: Backend.VTable = .{
-    .deinit = noDeinit,
-    .dispatchEvents = noDispatchEvent,
-    .newPanel = undefined,
+    .deinit = @ptrCast(&deinit),
+    .dispatchEvents = @ptrCast(&dispatchEvent),
+    .newPanel = noNewPanel,
     .newWindow = noNewWindow,
 };
 
@@ -139,6 +147,11 @@ fn noDispatchEvent(ptr: *anyopaque) rad.Backend.Error!rad.Backend.Event {
 fn noNewWindow(ptr: *anyopaque, options: rad.Window.Options, allocator: std.mem.Allocator) !Backend.Window {
     const backend: *WlBackend = @ptrCast(@alignCast(ptr));
     return try @import("Window.zig").noNewWindow(backend, options, allocator);
+}
+
+fn noNewPanel(ptr: *anyopaque, options: rad.Panel.Options, allocator: std.mem.Allocator) !Backend.Panel {
+    const backend: *WlBackend = @ptrCast(@alignCast(ptr));
+    return try @import("Panel.zig").newPanel(backend, options, allocator);
 }
 
 fn noDeinit(ptr: *anyopaque, allocator: std.mem.Allocator) void {

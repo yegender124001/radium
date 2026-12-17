@@ -1,104 +1,94 @@
-//! Backend Panel implementation (dummy)
+//! Copyright (C) 2026 Yegender Kumar
+//!
+//! This file is part of this project.
+//!
+//! This program is free software: you can redistribute it and/or modify
+//! it under the terms of the GNU Lesser General Public License as published by
+//! the Free Software Foundation, either version 3 of the License, or
+//! (at your option) any later version.
+//!
+//! This program is distributed in the hope that it will be useful,
+//! but WITHOUT ANY WARRANTY; without even the implied warranty of
+//! MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+//! GNU Lesser General Public License for more details.
+//!
+//! You should have received a copy of the GNU Lesser General Public License
+//! along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
 const std = @import("std");
-const rad = @import("../root.zig");
 const Panel = @This();
+const rad = @import("../root.zig");
 
 ptr: *anyopaque,
 vtable: *const VTable,
 
 pub const VTable = struct {
     deinit: *const fn (*anyopaque, std.mem.Allocator) void,
+
     // EVENTS
     closeSignal: *const fn (*anyopaque) *rad.Signal(&.{}),
-    readySignal: *const fn (*anyopaque) *rad.Signal(&.{}),
+    widthChangeSignal: *const fn (*anyopaque) *rad.Signal(&.{u32}),
+    heightChangeSignal: *const fn (*anyopaque) *rad.Signal(&.{u32}),
+
     // REQUESTS
-    setWidth: *const fn (*anyopaque, u32) void,
-    setHeight: *const fn (*anyopaque, u32) void,
-    setExclusiveZone: *const fn (*anyopaque, u32) void,
-    setMargin: *const fn (*anyopaque, u32) void,
+    setSize: *const fn (*anyopaque, @Vector(2, u32)) anyerror!void,
+    setAnchor: *const fn (*anyopaque, rad.Panel.Anchor) void,
+    setExclusiveZone: *const fn (*anyopaque, i32) void,
+    setMargins: *const fn (*anyopaque, @Vector(4, i32)) void,
     setKeyboardInteractivity: *const fn (*anyopaque, rad.Panel.KeyboardInteractivity) void,
     setLayer: *const fn (*anyopaque, rad.Panel.Layer) void,
-    setAnchor: *const fn (*anyopaque, rad.Panel.Anchor) void,
+    setExclusiveEdge: *const fn (*anyopaque, rad.Panel.Anchor) void,
+
+    // FOR RENDER
+    frameSignal: *const fn (*anyopaque) *rad.Signal(&.{*rad.Skia.Surface}),
+    requestFrame: *const fn (*anyopaque) anyerror!void,
+    damageRegion: *const fn (*anyopaque, @Vector(4, u32)) void,
 };
 
 pub fn deinit(panel: *Panel, allocator: std.mem.Allocator) void {
     panel.vtable.deinit(panel.ptr, allocator);
 }
+
 pub fn closeSignal(panel: *Panel) *rad.Signal(&.{}) {
     return panel.vtable.closeSignal(panel.ptr);
 }
-pub fn readySignal(panel: *Panel) *rad.Signal(&.{}) {
-    return panel.vtable.readySignal(panel.ptr);
-}
-pub fn setWidth(panel: *Panel, value: u32) void {
-    panel.vtable.setWidth(panel.ptr, value);
-}
-pub fn setHeight(panel: *Panel, value: u32) void {
-    panel.vtable.setHeight(panel.ptr, value);
-}
-pub fn setExclusiveZone(panel: *Panel, value: u32) void {
-    panel.vtable.setExclusiveZone(panel.ptr, value);
-}
-pub fn setMargin(panel: *Panel, value: u32) void {
-    panel.vtable.setMargin(panel.ptr, value);
-}
-pub fn setKeyboardInteractivity(panel: *Panel, value: rad.Panel.KeyboardInteractivity) void {
-    panel.vtable.setKeyboardInteractivity(panel.ptr, value);
-}
-pub fn setLayer(panel: *Panel, value: rad.Panel.Layer) void {
-    panel.vtable.setLayer(panel.ptr, value);
-}
-pub fn setAnchor(panel: *Panel, value: rad.Panel.Anchor) void {
-    panel.vtable.setAnchor(panel.ptr, value);
+
+pub fn widthChangeSignal(panel: *Panel) *rad.Signal(&.{u32}) {
+    return panel.vtable.widthChangeSignal(panel.ptr);
 }
 
-// Dummy backend implementation
-const DummyPanelState = struct {
-    closeSignal: rad.Signal(&.{}) = .{},
-    readySignal: rad.Signal(&.{}) = .{},
-};
-
-fn noDeinit(ptr: *anyopaque, allocator: std.mem.Allocator) void {
-    const state: *DummyPanelState = @ptrCast(@alignCast(ptr));
-    state.closeSignal.deinit(allocator);
-    state.readySignal.deinit(allocator);
-    allocator.destroy(state);
-}
-fn noCloseSignal(ptr: *anyopaque) *rad.Signal(&.{}) {
-    const state: *DummyPanelState = @ptrCast(@alignCast(ptr));
-    return &state.closeSignal;
-}
-fn noReadySignal(ptr: *anyopaque) *rad.Signal(&.{}) {
-    const state: *DummyPanelState = @ptrCast(@alignCast(ptr));
-    return &state.readySignal;
+pub fn heightChangeSignal(panel: *Panel) *rad.Signal(&.{u32}) {
+    return panel.vtable.heightChangeSignal(panel.ptr);
 }
 
-fn noSetWidth(_: *anyopaque, _: u32) void {}
-fn noSetHeight(_: *anyopaque, _: u32) void {}
-fn noSetExclusiveZone(_: *anyopaque, _: u32) void {}
-fn noSetMargin(_: *anyopaque, _: u32) void {}
-fn noSetKeyboardInteractivity(_: *anyopaque, _: rad.Panel.KeyboardInteractivity) void {}
-fn noSetLayer(_: *anyopaque, _: rad.Panel.Layer) void {}
-fn noSetAnchor(_: *anyopaque, _: rad.Panel.Anchor) void {}
+pub fn resize(panel: *Panel, size: @Vector(2, u32)) anyerror!void {
+    try panel.vtable.setSize(panel.ptr, size);
+}
 
-const dummyVTable: VTable = .{
-    .deinit = noDeinit,
-    .closeSignal = noCloseSignal,
-    .setWidth = noSetWidth,
-    .setHeight = noSetHeight,
-    .setExclusiveZone = noSetExclusiveZone,
-    .setMargin = noSetMargin,
-    .setKeyboardInteractivity = noSetKeyboardInteractivity,
-    .setLayer = noSetLayer,
-    .setAnchor = noSetAnchor,
-    .readySignal = noReadySignal,
-};
-
-pub fn dummyPanel(_: rad.Panel.Options, allocator: std.mem.Allocator) !Panel {
-    const state = try allocator.create(DummyPanelState);
-    state.* = .{};
-    return .{
-        .ptr = @ptrCast(state),
-        .vtable = &dummyVTable,
-    };
+pub fn setAnchor(panel: *Panel, anchor: rad.Panel.Anchor) void {
+    panel.vtable.setAnchor(panel.ptr, anchor);
+}
+pub fn setExclusiveZone(panel: *Panel, zone: rad.Panel) void {
+    panel.vtable.setExclusiveEdge(panel.ptr, zone);
+}
+pub fn setMargins(panel: *Panel, margins: @Vector(4, i32)) void {
+    panel.vtable.setMargins(panel.ptr, margins);
+}
+pub fn setKeyboardInteractivity(panel: *Panel, interactivity: rad.Panel.KeyboardInteractivity) void {
+    panel.vtable.setKeyboardInteractivity(panel.ptr, interactivity);
+}
+pub fn setLayer(panel: *Panel, layer: rad.Panel.Layer) void {
+    panel.vtable.setLayer(panel.ptr, layer);
+}
+pub fn setExclusiveEdge(panel: *Panel, edge: rad.Panel.Anchor) void {
+    panel.vtable.setExclusiveEdge(panel.ptr, edge);
+}
+pub fn frameSignal(panel: *Panel) *rad.Signal(&.{*rad.Skia.Surface}) {
+    return panel.vtable.frameSignal(panel.ptr);
+}
+pub fn requestFrame(panel: *Panel) anyerror!void {
+    return panel.vtable.requestFrame(panel.ptr);
+}
+pub fn damageRegion(panel: *Panel, region: @Vector(4, u32)) void {
+    panel.vtable.damageRegion(panel.ptr, region);
 }

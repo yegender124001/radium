@@ -21,7 +21,7 @@ pub const wl = @import("zig-wayland");
 pub const Application = @import("Application.zig").Application;
 pub const Skia = @import("skia");
 pub const Window = @import("Window.zig").Window;
-pub const Panel = @import("Panel.zig");
+pub const Panel = @import("Panel.zig").Panel;
 pub const Renderer = @import("Renderer/Renderer.zig");
 pub const Backend = @import("Backend/Backend.zig");
 

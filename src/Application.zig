@@ -71,7 +71,7 @@ pub const Application = opaque {
     /// Used to create the panel
     /// Do not use this for now as panel isn't implemented yet
     /// TODO: Implement it
-    pub fn createPanel(app: *ApplicationImpl, options: rad.Panel.Options, allocator: std.mem.Allocator) !*rad.Panel {
+    pub fn createPanel(app: *Application, options: rad.Panel.Options, allocator: std.mem.Allocator) !*rad.Panel {
         return try rad.Panel.new(app, options, allocator);
     }
 };
