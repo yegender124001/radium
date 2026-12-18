@@ -22,19 +22,20 @@ const wl = wlClient.wl;
 const xdg = wlClient.xdg;
 const zxdg = wlClient.zxdg;
 const WlBackend = @import("Backend.zig");
+const WlSurface = @import("Surface.zig");
+const WlShmPool = @import("ShmPool.zig");
 const rad = @import("../../root.zig");
 const Backend = @import("../Backend.zig");
 
 backend: *WlBackend,
 closeSignal: rad.Signal(&.{}) = .{},
 widthChangeSignal: rad.Signal(&.{u32}) = .{},
-frameSignal: rad.Signal(&.{*rad.Skia.Surface}) = .{},
 heightChangeSignal: rad.Signal(&.{u32}) = .{},
 maximizeChangeSignal: rad.Signal(&.{bool}) = .{},
 minimizeChangeSignal: rad.Signal(&.{bool}) = .{},
 fullScreenChangeSignal: rad.Signal(&.{bool}) = .{},
 frameCb: ?*wl.Callback = null,
-wlSurface: ?*wl.Surface = null,
+wlSurface: ?*WlSurface = null,
 xdgSurface: ?*xdg.Surface = null,
 xdgToplevel: ?*xdg.Toplevel = null,
 xdgDecoration: ?*zxdg.ToplevelDecorationV1 = null,
@@ -63,6 +64,7 @@ pub const WlBuffer = struct {
     skiaSurface: *rad.Skia.Surface,
 };
 
+/// TODO: Move it to Surface.zig
 fn frameListener(cb: *wl.Callback, event: wl.Callback.Event, window: *WlWindow) void {
     switch (event) {
         .done => {
@@ -70,35 +72,21 @@ fn frameListener(cb: *wl.Callback, event: wl.Callback.Event, window: *WlWindow) 
             window.frameCb = null;
             window.currentBuffer = window.getReadyBuffer();
             if (window.currentBuffer) |buff| {
-                window.wlSurface.?.attach(buff.buffer, 0, 0);
+                window.wlSurface.?.surface.attach(buff.buffer, 0, 0);
                 buff.released = false;
-                window.frameSignal.emit(.{buff.skiaSurface});
+                window.wlSurface.?.frameSignal.emit(.{buff.skiaSurface});
                 window.present();
             }
         },
     }
 }
 
-pub fn requestFrame(window: *WlWindow) !void {
-    window.frameCb = null;
-    if (window.wlSurface) |srfc| window.frameCb = try srfc.frame();
-    window.frameCb.?.setListener(*WlWindow, frameListener, window);
-}
-
 fn present(window: *WlWindow) void {
-    if (window.wlSurface) |srfc| srfc.commit();
+    if (window.wlSurface) |srfc| srfc.surface.commit();
 }
 
 pub fn damageRegion(window: *WlWindow, rect: @Vector(4, u32)) void {
-    if (window.wlSurface) |srfc| srfc.damage(@intCast(rect[0]), @intCast(rect[1]), @intCast(rect[2]), @intCast(rect[3]));
-}
-
-fn surfaceListener(surf: *wl.Surface, event: wl.Surface.Event, window: *WlWindow) void {
-    _ = surf;
-    _ = window;
-    switch (event) {
-        else => {},
-    }
+    if (window.wlSurface) |srfc| srfc.surface.damage(@intCast(rect[0]), @intCast(rect[1]), @intCast(rect[2]), @intCast(rect[3]));
 }
 
 fn xdgSurfaceListener(surf: *xdg.Surface, event: xdg.Surface.Event, window: *WlWindow) void {
@@ -108,9 +96,9 @@ fn xdgSurfaceListener(surf: *xdg.Surface, event: xdg.Surface.Event, window: *WlW
             window.resizeShmPool() catch return;
             window.currentBuffer = window.getReadyBuffer();
             if (window.currentBuffer) |buff| {
-                window.wlSurface.?.attach(buff.buffer, 0, 0);
+                window.wlSurface.?.surface.attach(buff.buffer, 0, 0);
                 buff.released = false;
-                window.frameSignal.emit(.{buff.skiaSurface});
+                window.wlSurface.?.frameSignal.emit(.{buff.skiaSurface});
                 window.present();
             }
         },
@@ -226,8 +214,8 @@ pub fn noNewWindow(backend: *WlBackend, options: rad.Window.Options, allocator: 
     win.* = .{
         .allocator = allocator,
         .backend = backend,
-        .wlSurface = try backend.compositor.createSurface(),
-        .xdgSurface = try backend.xdgWmBase.getXdgSurface(win.wlSurface.?),
+        .wlSurface = try WlSurface.init(allocator, backend),
+        .xdgSurface = try backend.xdgWmBase.getXdgSurface(win.wlSurface.?.surface),
         .xdgToplevel = try win.xdgSurface.?.getToplevel(),
         .width = @intCast(options.width),
         .height = @intCast(options.height),
@@ -238,7 +226,6 @@ pub fn noNewWindow(backend: *WlBackend, options: rad.Window.Options, allocator: 
         win.xdgDecoration = try decor.getToplevelDecoration(win.xdgToplevel.?);
     }
 
-    win.wlSurface.?.setListener(*WlWindow, surfaceListener, win);
     win.xdgSurface.?.setListener(*WlWindow, xdgSurfaceListener, win);
     win.xdgToplevel.?.setListener(*WlWindow, xdgToplevelListener, win);
 
@@ -250,7 +237,7 @@ pub fn noNewWindow(backend: *WlBackend, options: rad.Window.Options, allocator: 
     win.setMaximize(options.maximize);
     win.setServerSideDecoration(options.serverSideDecoration);
     win.setMinimize(options.minimize);
-    win.wlSurface.?.commit();
+    win.wlSurface.?.surface.commit();
 
     try win.setupShmPool();
     _ = backend.totalWindows.fetchAdd(1, .monotonic);
@@ -275,7 +262,6 @@ pub fn deinit(window: *WlWindow, allocator: std.mem.Allocator) void {
     window.maximizeChangeSignal.deinit(allocator);
     window.minimizeChangeSignal.deinit(allocator);
     window.widthChangeSignal.deinit(allocator);
-    window.frameSignal.deinit(allocator);
     allocator.destroy(window);
 }
 
@@ -299,10 +285,6 @@ pub fn getFullScreenChangeSignal(self: *WlWindow) *rad.Signal(&.{bool}) {
     return &self.fullScreenChangeSignal;
 }
 
-pub fn getFrameSignal(self: *WlWindow) *rad.Signal(&.{*rad.Skia.Surface}) {
-    return &self.frameSignal;
-}
-
 // REQUESTS
 pub fn closeWindow(win: *WlWindow) void {
     if (win.xdgSurface != null and win.xdgToplevel != null and win.wlSurface != null) {
@@ -321,7 +303,7 @@ pub fn closeWindow(win: *WlWindow) void {
         win.xdgSurface = null;
     }
     if (win.wlSurface) |srfc| {
-        srfc.destroy();
+        srfc.deinit(win.allocator);
         win.wlSurface = null;
     }
 }
@@ -418,7 +400,7 @@ const VTable: Backend.Window.VTable = .{
 
 fn noFrameSignal(ptr: *anyopaque) *rad.Signal(&.{*rad.Skia.Surface}) {
     const win: *WlWindow = @ptrCast(@alignCast(ptr));
-    return win.getFrameSignal();
+    return &win.wlSurface.?.frameSignal;
 }
 
 fn noDeinit(ptr: *anyopaque, allocator: std.mem.Allocator) void {
@@ -456,7 +438,7 @@ fn noGetFullScreenChangeSignal(ptr: *anyopaque) *rad.Signal(&.{bool}) {
 }
 fn noRequestFrame(ptr: *anyopaque) !void {
     const win: *WlWindow = @ptrCast(@alignCast(ptr));
-    try win.requestFrame();
+    _ = try win.wlSurface.?.requestFrame();
 }
 
 fn noCloseWindow(ptr: *anyopaque) void {

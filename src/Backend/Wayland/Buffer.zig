@@ -16,5 +16,20 @@
 //! along with this program.  If not, see <https://www.gnu.org/licenses/>.
 //!
 
-const std = @import("std");
-const ShmBuffer = @import("ShmBuffer.zig");
+const WlShmPool = @import("ShmPool.zig");
+const wl = @import("zig-wayland").client.wl;
+const rad = @import("../../root.zig");
+const WlBuffer = @This();
+
+buffer: *wl.Buffer,
+released: bool,
+offset: u32,
+skiaSurface: *rad.Skia.Surface,
+
+fn bufferListener(_: *wl.Buffer, event: wl.Buffer.Event, buffer: *WlBuffer) void {
+    switch (event) {
+        .release => {
+            buffer.released = true;
+        },
+    }
+}
