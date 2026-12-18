@@ -57,6 +57,9 @@ pub const Canvas = opaque {
     pub inline fn drawLine(self: *@This(), x0: f32, y0: f32, x1: f32, y1: f32, cpaint: *Paint) void {
         c.sk_canvas_draw_line(@ptrCast(self), x0, y0, x1, y1, @ptrCast(cpaint));
     }
+    pub fn drawRoundedRect(canvas: *@This(), rect: *Rect, rx: f32, ry: f32, cpaint: *Paint) void {
+        c.sk_canvas_draw_round_rect(@ptrCast(canvas), rect, rx, ry, cpaint);
+    }
 };
 
 pub const Paint = opaque {

@@ -3,12 +3,13 @@ const Element = @import("Element.zig").Element;
 const RectangleImpl = @This();
 
 clearColor: u32 = 0xffffffff,
-
+radius: f32 = 0,
 pub const Rectangle = opaque {
     pub const new = RectangleImpl.new;
     pub const Options = struct {
         color: u32 = 0xffffffff,
         child: ?*Element = null,
+        radius: f32 = 0,
     };
 };
 fn listener(self: *RectangleImpl, event: Element.Event) !void {
@@ -16,10 +17,7 @@ fn listener(self: *RectangleImpl, event: Element.Event) !void {
         .onExit => |e| {
             self.deinit(e.allocator);
         },
-        .onRedraw => |e| {
-            const canvas = try e.surface.getCanvas();
-            canvas.clear(self.clearColor);
-        },
+        .onRedraw => {},
         else => {},
     }
 }

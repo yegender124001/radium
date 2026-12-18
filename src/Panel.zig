@@ -23,11 +23,13 @@ const ElementImpl = @import("Controls/Element.zig");
 
 backend: rad.Backend.Panel,
 rootElement: *ElementImpl,
+backgroundColor: u32 = 0xffffffff,
 width: rad.Property(u32) = .init(0),
 height: rad.Property(u32) = .init(0),
 
 fn frameListener(panel: *PanelImpl, surface: *rad.Skia.Surface) void {
     panel.rootElement.sendEvent(.{ .onRedraw = .{ .surface = surface } }) catch return; // TODO: ERROR HANDLING
+    (surface.getCanvas() catch return).clear(panel.backgroundColor);
     panel.backend.damageRegion(.{ 0, 0, panel.width.value, panel.height.value });
 }
 
@@ -87,6 +89,7 @@ pub const Panel = opaque {
         height: u32 = 0,
         exclusiveZone: i32 = 0,
         exclusiveEdge: Anchor = .{},
+        backgroundColor: u32 = 0xffffffff,
         margins: Margins = .{},
         namespace: [*:0]const u8 = "unnamed",
         keyboardInteractivity: KeyboardInteractivity = .None,
@@ -101,6 +104,7 @@ pub const Panel = opaque {
         panel.* = .{
             .backend = try a.backend.newPanel(options, allocator),
             .rootElement = @ptrCast(@alignCast(options.rootElement)),
+            .backgroundColor = options.backgroundColor,
         };
 
         try panel.backend.widthChangeSignal().addListener(panel, widthChangeListener, allocator);

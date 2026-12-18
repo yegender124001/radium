@@ -84,6 +84,9 @@ pub const Window = opaque {
 
         // Server side Window Decoration
         serverSideDecoration: bool = true,
+
+        // Background Color
+        backgroundColor: u32 = 0xffffffff,
     };
 
     // Usage: Create new window. Use rad.Application.createWindow.
@@ -105,6 +108,7 @@ width: rad.Property(u32),
 height: rad.Property(u32),
 maximized: rad.Property(bool),
 minimized: rad.Property(bool),
+backgroundColor: u32,
 allowMaximize: rad.Property(bool),
 allowMinimize: rad.Property(bool),
 minimumWidth: rad.Property(u32),
@@ -136,6 +140,7 @@ fn fullScreenChangeListener(win: *WindowImpl, value: bool) void {
 }
 fn frameListener(win: *WindowImpl, surface: *rad.Skia.Surface) void {
     win.rootElement.sendEvent(.{ .onRedraw = .{ .surface = surface } }) catch return; // TODO: ERROR HANDLING
+    (surface.getCanvas() catch return).clear(win.backgroundColor);
     win.backend.damageRegion(.{ 0, 0, win.width.value, win.height.value });
 }
 
@@ -189,6 +194,7 @@ fn new(app: *rad.Application, options: Window.Options, allocator: std.mem.Alloca
     const self = try allocator.create(WindowImpl);
     const application: *ApplicationImpl = @ptrCast(@alignCast(app));
     self.* = .{
+        .backgroundColor = options.backgroundColor,
         .backend = try application.backend.newWindow(options, allocator),
         .title = .init(options.title),
         .appId = .init(options.appId),
