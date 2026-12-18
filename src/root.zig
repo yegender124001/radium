@@ -17,7 +17,6 @@
 
 const std = @import("std");
 
-pub const wl = @import("zig-wayland");
 pub const Application = @import("Application.zig").Application;
 pub const Skia = @import("skia");
 pub const Window = @import("Window.zig").Window;
