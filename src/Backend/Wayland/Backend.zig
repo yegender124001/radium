@@ -82,7 +82,12 @@ pub fn deinit(backend: *WlBackend, allocator: std.mem.Allocator) void {
 pub fn dispatchEvent(backend: *WlBackend) rad.Backend.Error!rad.Backend.Event {
     const totalWindows = backend.totalWindows.load(.acquire);
     if (totalWindows == 0) return .Shutdown;
-    _ = backend.display.dispatch();
+    switch (backend.display.dispatch()) {
+        .SUCCESS => {},
+        else => {
+            return rad.Backend.Error.Crashed;
+        },
+    }
     return .Success;
 }
 

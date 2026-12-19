@@ -139,8 +139,8 @@ fn fullScreenChangeListener(win: *WindowImpl, value: bool) void {
     win.fullScreen.set(value);
 }
 fn frameListener(win: *WindowImpl, surface: *rad.Skia.Surface) void {
-    win.rootElement.sendEvent(.{ .onRedraw = .{ .surface = surface } }) catch return; // TODO: ERROR HANDLING
     (surface.getCanvas() catch return).clear(win.backgroundColor);
+    win.rootElement.sendEvent(.{ .onRedraw = .{ .surface = surface } }) catch return; // TODO: ERROR HANDLING
     win.backend.damageRegion(.{ 0, 0, win.width.value, win.height.value });
 }
 

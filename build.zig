@@ -107,7 +107,7 @@ pub fn build(b: *std.Build) void {
         .name = "radium-gallery",
         .use_lld = llvm,
         .use_llvm = llvm,
-        .root_module = b.addModule("gallery/", .{
+        .root_module = b.addModule("gallery", .{
             .root_source_file = b.path("gallery/main.zig"),
             .optimize = optimize,
             .target = target,

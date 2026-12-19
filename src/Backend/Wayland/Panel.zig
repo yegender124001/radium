@@ -63,6 +63,7 @@ fn getReadyBuffer(panel: *WlPanel) ?*WlBuffer {
 }
 
 fn setupShmPool(panel: *WlPanel) !void {
+    if (panel.width == 0 or panel.height == 0) return;
     panel.fd = std.os.linux.memfd_create("radium-application", 0);
 
     const buffers_i_want = 2;
@@ -164,14 +165,20 @@ fn layerSurfaceListener(srfc: *wlr.LayerSurfaceV1, event: wlr.LayerSurfaceV1.Eve
             panel.closePanel();
         },
         .configure => |e| {
-            if (e.width != 0 or e.height != 0) {
-                if (e.width != panel.width) panel.widthChangeSignal.emit(.{@intCast(e.width)});
-                if (e.height != panel.height) panel.heightChangeSignal.emit(.{@intCast(e.height)});
+            if (e.width != 0 and e.height != 0) {
+                // Never block these even for the same command as the set function in the property does that check
+                // Just emit the signals.
+                panel.widthChangeSignal.emit(.{@intCast(e.width)});
+                panel.heightChangeSignal.emit(.{@intCast(e.height)});
                 panel.width = @intCast(e.width);
                 panel.height = @intCast(e.height);
             }
             srfc.ackConfigure(e.serial);
-            panel.resizeShmPool() catch return;
+            if (panel.maxPoolSize != 0) {
+                panel.resizeShmPool() catch return;
+            } else {
+                panel.setupShmPool() catch return;
+            }
             panel.currentBuffer = panel.getReadyBuffer();
             if (panel.currentBuffer) |buff| {
                 panel.wlSurface.?.attach(buff.buffer, 0, 0);
@@ -313,9 +320,6 @@ pub fn setSize(panel: *WlPanel, size: @Vector(2, u32)) void {
 // ---
 
 pub fn newPanel(backend: *WlBackend, options: rad.Panel.Options, allocator: std.mem.Allocator) !Backend.Panel {
-    if (options.width == 0 or options.height == 0) {
-        return error.InvalidWidthOrHeight;
-    }
     const panel = try allocator.create(WlPanel);
     var shell: *wlr.LayerShellV1 = undefined;
     if (backend.layerShell) |s| {
@@ -339,8 +343,8 @@ pub fn newPanel(backend: *WlBackend, options: rad.Panel.Options, allocator: std.
     panel.setExclusiveZone(options.exclusiveZone);
     panel.setKeyboardInteractivity(options.keyboardInteractivity);
     panel.setLayer(options.layer);
-    panel.setSize(.{ options.width, options.height });
     panel.setMargins(options.margins);
+    panel.setSize(.{ options.width, options.height });
     panel.wlrSurface.?.setListener(*WlPanel, layerSurfaceListener, panel);
     panel.present();
     _ = backend.totalWindows.fetchAdd(1, .monotonic);

@@ -58,7 +58,7 @@ pub const Canvas = opaque {
         c.sk_canvas_draw_line(@ptrCast(self), x0, y0, x1, y1, @ptrCast(cpaint));
     }
     pub fn drawRoundedRect(canvas: *@This(), rect: *Rect, rx: f32, ry: f32, cpaint: *Paint) void {
-        c.sk_canvas_draw_round_rect(@ptrCast(canvas), rect, rx, ry, cpaint);
+        c.sk_canvas_draw_round_rect(@ptrCast(canvas), rect, rx, ry, @ptrCast(cpaint));
     }
 };
 
@@ -75,6 +75,9 @@ pub const Paint = opaque {
     }
     pub fn setColor(self: *@This(), color: u32) void {
         c.sk_paint_set_color(@ptrCast(self), color);
+    }
+    pub fn setAntialias(self: *@This(), v: bool) void {
+        c.sk_paint_set_antialias(@ptrCast(self), v);
     }
 };
 

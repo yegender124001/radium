@@ -28,15 +28,15 @@ width: rad.Property(u32) = .init(0),
 height: rad.Property(u32) = .init(0),
 
 fn frameListener(panel: *PanelImpl, surface: *rad.Skia.Surface) void {
-    panel.rootElement.sendEvent(.{ .onRedraw = .{ .surface = surface } }) catch return; // TODO: ERROR HANDLING
     (surface.getCanvas() catch return).clear(panel.backgroundColor);
+    panel.rootElement.sendEvent(.{ .onRedraw = .{ .surface = surface } }) catch return; // TODO: ERROR HANDLING
     panel.backend.damageRegion(.{ 0, 0, panel.width.value, panel.height.value });
 }
 
-fn widthChangeListener(win: *PanelImpl, value: u32) void {
+fn backendWidthChangeListener(win: *PanelImpl, value: u32) void {
     win.width.set(value);
 }
-fn heightChangeListener(win: *PanelImpl, value: u32) void {
+fn backendHeightChangeListener(win: *PanelImpl, value: u32) void {
     win.height.set(value);
 }
 fn rootElementConfigure(win: *PanelImpl) !void {
@@ -47,11 +47,11 @@ fn rootElementConfigure(win: *PanelImpl) !void {
 }
 
 fn widthSetListener(win: *PanelImpl, value: u32) void {
-    win.backend.resize(.{ value, win.height.value }) catch return;
+    win.backend.resize(.{ value, win.height.value }) catch {};
     win.rootElementConfigure() catch return; // TODO: ERROR HANDLING
 }
 fn heightSetListener(win: *PanelImpl, value: u32) void {
-    win.backend.resize(.{ win.width.value, value }) catch return;
+    win.backend.resize(.{ win.width.value, value }) catch {};
     win.rootElementConfigure() catch return; // TODO: ERROR HANDLING
 }
 
@@ -107,8 +107,8 @@ pub const Panel = opaque {
             .backgroundColor = options.backgroundColor,
         };
 
-        try panel.backend.widthChangeSignal().addListener(panel, widthChangeListener, allocator);
-        try panel.backend.heightChangeSignal().addListener(panel, heightChangeListener, allocator);
+        try panel.backend.widthChangeSignal().addListener(panel, backendWidthChangeListener, allocator);
+        try panel.backend.heightChangeSignal().addListener(panel, backendHeightChangeListener, allocator);
         try panel.backend.frameSignal().addListener(panel, frameListener, allocator);
 
         try panel.width.onChanged.addListener(panel, widthSetListener, allocator);
