@@ -2,44 +2,24 @@ const rad = @import("radium");
 const std = @import("std");
 
 pub fn main(init: std.process.Init) !void {
-    const app = try rad.Application.init(.{}, init.gpa);
-
-    defer app.deinit(init.gpa);
-
-    const mainView = try rad.Rectangle.new(init.gpa, .{
-        .color = 0xff222222,
-        .radius = 0,
+    _ = init;
+    var app = try rad.init(.{
+        .name = "org.radium.gallery",
     });
-    defer mainView.deinit(init.gpa);
+    defer app.deinit();
 
-    const window = try app.createWindow(.{
-        .rootElement = mainView,
-        .backgroundColor = 0x00000000,
-        .serverSideDecoration = true,
-    }, init.gpa);
-    defer window.deinit(init.gpa);
+    const size: usize = @sizeOf(rad.App);
+    std.log.debug("{}", .{size});
 
-    const panelHeight = 60;
-    const margins = 10;
-    const panel = try app.createPanel(.{
-        .width = 0,
-        .rootElement = mainView,
-        .height = panelHeight,
-        .keyboardInteractivity = .None,
-        .layer = .Top,
-        .namespace = "radium-dock",
-        .anchor = .{ .bottom = true, .left = true, .right = true },
-        .exclusiveEdge = .{ .bottom = true },
-        .exclusiveZone = panelHeight + (margins),
-        .margins = .{
-            .bottom = margins,
-            .top = margins,
-            .left = margins,
-            .right = margins,
-        },
-        .backgroundColor = 0x00000000,
-    }, init.gpa);
-    defer panel.deinit(init.gpa);
+    var item: rad.Item = .{};
+
+    var window = try app.newWindow(.{
+        .title = "Radium Gallery",
+        .width = 1280,
+        .root = &item,
+        .height = 720,
+    });
+    defer window.deinit();
 
     try app.run();
 }
