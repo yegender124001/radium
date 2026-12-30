@@ -6,6 +6,22 @@
             .url = "git+https://codeberg.org/ifreund/zig-wayland.git#94db7ba4e0a6b4780a16dbc74c7a2c88f1ebf502",
             .hash = "wayland-0.8.0-dev-lQa1kuf8AQCeoam8G-XPyaIYvIOk3_wgsspwi4nT_L5q",
         },
+        .xkbcommon = .{
+            .url = "git+https://codeberg.org/ifreund/zig-xkbcommon.git#da67d0907995aed2407bac9a9dfe863772cbe5ae",
+            .hash = "xkbcommon-0.6.0-dev-VDqIe9C3AgAY8LqhHADN7ORxotv3JAs9XDAViP9EBT5k",
+        },
+        .vulkan = .{
+            .url = "git+https://github.com/Snektron/vulkan-zig?ref=zig-0.17-compat#5fdcec267c5fdfdb7d3618d5db0475372b17d3d1",
+            .hash = "vulkan-0.0.0-r7Ytx_uJAwBcp9ZoGQHwEQ0OWIfSErGulcgjKI8lZRPS",
+        },
+        .vulkan_headers = .{
+            .url = "git+https://github.com/KhronosGroup/Vulkan-Headers#b32b336a4e540ca06c830c48deee337b6f5bca20",
+            .hash = "N-V-__8AANQijAIBk0X9h300aGBfLjcmT7qddqrSulY18wfQ",
+        },
+        .zwanzig = .{
+            .url = "https://github.com/forketyfork/zwanzig/archive/refs/tags/v0.21.0.tar.gz",
+            .hash = "zwanzig-0.21.0-oiXZlgAkIAAFviE98JHwuZA8Qypj0QvwanwYNFkjUywb",
+        },
     },
     .minimum_zig_version = "0.17.1",
     .paths = .{

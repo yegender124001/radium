@@ -80,11 +80,3 @@ pub const Paint = opaque {
         c.sk_paint_set_antialias(@ptrCast(self), v);
     }
 };
-
-pub const ImageInfo = c.sk_imageinfo_t;
-
-pub const ColorSpace = c.sk_colorspace_t;
-
-pub const SurfaceProps = c.sk_surfaceprops_t;
-
-pub const Rect = c.sk_rect_t;

@@ -1,31 +1,54 @@
-const Window = @import("Window.zig");
+//! Radium - This file is part of this project
+//! Copyright (C) 2027 Yegender Jangid
+//!
+//! This program is free software: you can redistribute it and/or modify
+//! it under the terms of the GNU Lesser General Public License as published by
+//! the Free Software Foundation, either version 3 of the License, or
+//! (at your option) any later version.
+//!
+//! This program is distributed in the hope that it will be useful,
+//! but WITHOUT ANY WARRANTY; without even the implied warranty of
+//! MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+//! GNU Lesser General Public License for more details.
+//!
+//! You should have received a copy of the GNU Lesser General Public License
+//! along with this program. If not, see <https://gnu.org>.
+//!
+
+const Window = @This();
 const rad = @import("root.zig");
-const App = @import("App.zig");
+const wl = @import("Wayland/root.zig");
 
-pub const Error = error{};
-
-pub const CreateInfo = struct {
-    title: []const u8,
-    width: u32 = 0,
-    height: u32 = 0,
-    root: *rad.Item,
-};
-
-title: []const u8,
-width: u32 = 0,
-height: u32 = 0,
-root: *rad.Item,
-
-pub fn init(app: *App, info: CreateInfo) rad.Error!Window {
-    _ = app;
+app: *rad.Application,
+wl_surface: ?wl.Surface = null,
+pub fn init(app: *rad.Application) !Window {
     return .{
-        .title = info.title,
-        .width = info.width,
-        .height = info.height,
-        .root = info.root,
+        .app = app,
     };
 }
 
-pub fn deinit(window: *Window) void {
-    _ = window;
+pub fn shouldHide(win: *const Window) bool {
+    if (win.wl_surface) |srfc| {
+        return srfc.shouldHide;
+    } else {
+        return false;
+    }
+}
+
+pub fn show(win: *Window) !void {
+    if (win.wl_surface == null) {
+        win.wl_surface = undefined;
+        try win.wl_surface.?.init(win.app.wl_display);
+    }
+}
+
+pub fn hide(win: *Window) void {
+    if (win.wl_surface) |*s| {
+        s.deinit();
+        win.wl_surface = null;
+    }
+}
+
+pub fn deinit(win: *Window) void {
+    win.hide();
 }

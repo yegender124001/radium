@@ -21,6 +21,7 @@ pub fn build(b: *std.Build) void {
     const target = b.standardTargetOptions(.{});
     const optimize = b.standardOptimizeOption(.{});
     const llvm = b.option(bool, "llvm", "Use llvm for compiling");
+    const valgrind = b.option(bool, "valgrind", "Compile with valgrind");
 
     const c = b.addTranslateC(.{
         .optimize = optimize,
@@ -46,7 +47,9 @@ pub fn build(b: *std.Build) void {
     const scanner = Scanner.create(b, .{});
     const wayland = b.createModule(.{ .root_source_file = scanner.result });
 
+    scanner.addSystemProtocol("staging/single-pixel-buffer/single-pixel-buffer-v1.xml");
     scanner.addSystemProtocol("stable/xdg-shell/xdg-shell.xml");
+    scanner.addSystemProtocol("staging/xdg-dialog/xdg-dialog-v1.xml");
     scanner.addSystemProtocol("stable/viewporter/viewporter.xml");
     scanner.addSystemProtocol("stable/linux-dmabuf/linux-dmabuf-v1.xml");
     scanner.addSystemProtocol("staging/fractional-scale/fractional-scale-v1.xml");
@@ -55,10 +58,12 @@ pub fn build(b: *std.Build) void {
     scanner.addCustomProtocol(b.path("external/protocols/plasma-protocols/plasma-shell.xml"));
     scanner.addCustomProtocol(b.path("external/protocols/wlroots-protocols/wlr-layer-shell-unstable-v1.xml"));
 
+    scanner.generate("wp_single_pixel_buffer_manager_v1", 1);
     scanner.generate("wl_compositor", 6);
     scanner.generate("wl_seat", 4);
     scanner.generate("wl_shm", 2);
     scanner.generate("wl_output", 4);
+    scanner.generate("xdg_wm_dialog_v1", 1);
     scanner.generate("xdg_wm_base", 6);
     scanner.generate("zxdg_decoration_manager_v1", 1);
     scanner.generate("wp_viewporter", 1);
@@ -68,6 +73,12 @@ pub fn build(b: *std.Build) void {
     scanner.generate("org_kde_plasma_shell", 8);
     scanner.generate("zwlr_layer_shell_v1", 5);
 
+    const xkbcommon = b.dependency("xkbcommon", .{});
+    const xkbcommon_mod = xkbcommon.module("xkbcommon");
+    const vulkan = b.dependency("vulkan", .{
+        .registry = b.dependency("vulkan_headers", .{}).path("registry/vk.xml"),
+    }).module("vulkan-zig");
+
     const radium_module = b.addModule("radium", .{
         .root_source_file = b.path("radium/root.zig"),
         .optimize = optimize,
@@ -76,6 +87,8 @@ pub fn build(b: *std.Build) void {
         .imports = &.{
             .{ .module = wayland, .name = "zig-wayland" },
             .{ .module = skia, .name = "skia" },
+            .{ .module = xkbcommon_mod, .name = "xkbcommon" },
+            .{ .module = vulkan, .name = "vulkan" },
         },
     });
 
@@ -103,6 +116,16 @@ pub fn build(b: *std.Build) void {
     const test_step = b.step("test", "Run test");
     test_step.dependOn(&test_run.step);
 
+    const zwanzig = b.dependency("zwanzig", .{
+        .target = b.graph.host,
+        .optimize = .ReleaseFast,
+    });
+    const run_zwanzig = b.addRunArtifact(zwanzig.artifact("zwanzig"));
+    run_zwanzig.addArgs(&.{"radium"});
+
+    const lint_step = b.step("lint", "Run Zwanzig");
+    lint_step.dependOn(&run_zwanzig.step);
+
     const gallery = b.addExecutable(.{
         .name = "radium-gallery",
         .use_lld = llvm,
@@ -111,6 +134,7 @@ pub fn build(b: *std.Build) void {
             .root_source_file = b.path("gallery/main.zig"),
             .optimize = optimize,
             .target = target,
+            .valgrind = valgrind,
             .imports = &.{
                 .{ .module = radium_module, .name = "radium" },
             },
